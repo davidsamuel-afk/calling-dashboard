@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calling Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  /* ── PALETTE: Clean White + Blue ── */
+  :root {
+    --bg:        #FFFFFF;
+    --bg2:       #F0F5FF;
+    --bg3:       #E4EDFB;
+    --page-bg:   #F4F7FC;
+    --text:      #0F1F4B;
+    --text2:     #2D3E6E;
+    --text3:     #6278A0;
+    --border:    rgba(15,31,75,0.10);
+    --border2:   rgba(15,31,75,0.22);
+    --blue:      #2952CC;
+    --blue-dark: #1A3A99;
+    --blue-bg:   #E0EAFF;
+    --blue-text: #0F2060;
+    --green:     #1A8C5E;
+    --green-bg:  #D6F0E6;
+    --green-text:#0A4A30;
+    --amber:     #C07800;
+    --amber-bg:  #FEF3D0;
+    --amber-text:#6B4200;
+    --red:       #C43030;
+    --red-bg:    #FBDEDE;
+    --red-text:  #7A0E0E;
+    --teal:      #1478BE;
+    --teal-bg:   #D6EDFA;
+    --teal-text: #0A3C6A;
+    --radius:    8px;
+    --radius-lg: 14px;
+    --font: 'Inter','Segoe UI',system-ui,sans-serif;
+    --mono: 'Fira Mono','Consolas',monospace;
+  }
+
+  @media print {
+    .tabs-wrap, .upload-toggle, .date-bar, .header { display:none !important; }
+    .section { display:none !important; }
+    #meeting { display:block !important; }
+    body { background:#fff; }
+    .qa-zone-body, [style*='border-radius'] { break-inside:avoid; }
+  }
+
+  /* ── UPLOAD TOGGLE ── */
+  .upload-toggle { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .upload-toggle-btn { font-size:12px; padding:6px 14px; border:1.5px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--text3); cursor:pointer; font-family:var(--font); font-weight:600; display:flex; align-items:center; gap:6px; transition:all .15s; }
+  .upload-toggle-btn:hover { background:var(--blue-bg); color:var(--blue); border-color:var(--blue); }
+  .upload-toggle-btn .arrow { font-size:10px; transition:transform .2s; }
+  .upload-toggle-btn.open .arrow { transform:rotate(180deg); }
+  .upload-panel { overflow:hidden; max-height:0; transition:max-height .3s ease; }
+  .upload-panel.open { max-height:320px; }
+  .upload-status-row { display:flex; gap:8px; flex-wrap:wrap; font-size:11px; margin-left:auto; }
+  .upload-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  .dot-ok { background:var(--green); } .dot-warn { background:var(--amber); } .dot-err { background:var(--red); }
+
+
+  *, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+  body { font-family:var(--font); background:var(--page-bg); color:var(--text); font-size:14px; line-height:1.5; }
+  .page { max-width:1360px; margin:0 auto; padding:20px 20px; }
+
+  /* ── HEADER ── */
+  .header { background:var(--blue); border-radius:var(--radius-lg); padding:18px 24px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .header h1 { font-size:20px; font-weight:700; color:#fff; letter-spacing:-0.3px; }
+  .header-sub { font-size:11px; color:rgba(255,255,255,0.75); margin-top:3px; }
+
+  /* ── UPLOAD BOXES — styled card with Choose File button ── */
+  .upload-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:8px; }
+  @media(max-width:640px){.upload-row{grid-template-columns:1fr;}}
+  .upload-box { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; box-shadow:0 1px 4px rgba(15,31,75,0.06); }
+  .upload-box .ub-label { font-size:11px; font-weight:700; color:var(--blue); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.06em; }
+  /* Hide native file input, use styled label instead */
+  .upload-box input[type=file] { display:none; }
+  .ub-file-row { display:flex; align-items:center; gap:0; border:1.5px solid var(--border2); border-radius:50px; overflow:hidden; background:var(--bg2); cursor:pointer; transition:border-color .2s; }
+  .ub-file-row:hover { border-color:var(--blue); }
+  .ub-file-row.loaded { border-color:var(--green); }
+  .ub-choose-btn { background:var(--blue); color:#fff; font-size:12px; font-weight:700; padding:8px 18px; white-space:nowrap; border-radius:50px; margin:-1px; cursor:pointer; transition:background .15s; flex-shrink:0; }
+  .ub-file-row:hover .ub-choose-btn { background:var(--blue-dark); }
+  .ub-file-row.loaded .ub-choose-btn { background:var(--green); }
+  .ub-filename { font-size:12px; color:var(--text3); padding:0 14px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .upload-status { font-size:11px; font-weight:600; margin-top:8px; min-height:16px; }
+  .status-ok { color:var(--green-text); } .status-err { color:var(--red-text); } .status-warn { color:var(--amber-text); }
+  .ub-hint { font-size:10px; color:var(--text3); margin-top:7px; line-height:1.7; }
+
+  /* ── DATE BAR ── */
+  .date-bar { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:10px 16px; display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; box-shadow:0 1px 3px rgba(15,31,75,0.06); }
+  .date-bar label { font-size:12px; color:var(--text3); white-space:nowrap; font-weight:500; }
+  .date-bar select,.date-bar input[type=date] { font-size:12px; padding:5px 9px; border:1px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--text); cursor:pointer; }
+  .date-bar .sep { color:var(--text3); font-size:12px; }
+  #date-range-info { font-size:11px; color:var(--text3); margin-left:auto; }
+
+  /* ── TABS ── */
+  .tabs-wrap { background:var(--blue); border-radius:var(--radius-lg); padding:6px 8px; margin-bottom:20px; display:flex; gap:4px; overflow-x:auto; }
+  .tab { padding:8px 16px; font-size:12px; color:rgba(255,255,255,0.75); cursor:pointer; border:none; background:transparent; border-radius:var(--radius); white-space:nowrap; font-family:var(--font); font-weight:500; transition:all .15s; }
+  .tab:hover { color:#fff; background:rgba(255,255,255,0.15); }
+  .tab.active { color:var(--blue); background:#fff; font-weight:700; }
+  .section { display:none; } .section.active { display:block; }
+
+  /* ── METRIC CARDS ── */
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:16px; }
+  .metric { background:var(--bg); border-radius:var(--radius-lg); padding:14px 15px; border:1.5px solid var(--border); box-shadow:0 1px 4px rgba(15,31,75,0.06); }
+  .metric .lbl { font-size:10px; color:var(--text3); margin-bottom:5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; }
+  .metric .val { font-size:22px; font-weight:700; color:var(--text); }
+  .metric .sub { font-size:10px; color:var(--text3); margin-top:3px; }
+  /* highlight only used for status/gap cards — kept minimal */
+  .metric.danger { background:var(--red-bg); } .metric.danger .val { color:var(--red-text); }
+  .metric.warn   { background:var(--amber-bg); } .metric.warn .val { color:var(--amber-text); }
+
+  /* ── TABLES — Google Sheets clean style ── */
+  .tbl-wrap { overflow-x:auto; border:1px solid #dadce0; border-radius:4px; background:var(--bg); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { text-align:left; padding:9px 14px; color:#444; font-weight:600; font-size:11px;
+       border-bottom:2px solid #dadce0; border-right:1px solid #e8eaed;
+       background:#f8f9fa; white-space:nowrap; letter-spacing:0; text-transform:none; }
+  th:last-child { border-right:none; }
+  td { padding:8px 14px; border-bottom:1px solid #e8eaed; border-right:1px solid #e8eaed;
+       color:var(--text); vertical-align:middle; }
+  td:last-child { border-right:none; }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:#f1f8ff; }
+  tbody tr:nth-child(even) td { background:#fafbfc; }
+  tbody tr:nth-child(even):hover td { background:#f1f8ff; }
+
+  /* ── BADGES & MINI BARS ── */
+  .badge { display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+  .b-green { background:var(--green-bg); color:var(--green-text); }
+  .b-amber { background:var(--amber-bg); color:var(--amber-text); }
+  .b-red   { background:var(--red-bg);   color:var(--red-text); }
+  .b-blue  { background:var(--blue-bg);  color:var(--blue-text); }
+  .b-teal  { background:var(--teal-bg);  color:var(--teal-text); }
+  .bar-wrap { background:var(--bg3); border-radius:4px; height:6px; width:60px; display:inline-block; vertical-align:middle; margin-left:6px; }
+  .bar-fill { height:6px; border-radius:4px; }
+
+  /* ── CARDS & CHART CARDS ── */
+  .card { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; margin-bottom:12px; box-shadow:0 1px 4px rgba(15,31,75,0.06); }
+  .card h4 { font-size:13px; font-weight:600; margin-bottom:6px; }
+  .card p  { font-size:12px; color:var(--text2); line-height:1.7; }
+  .chart-card { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; margin-bottom:12px; box-shadow:0 1px 4px rgba(15,31,75,0.06); }
+  .chart-title { font-size:12px; font-weight:600; margin-bottom:14px; color:var(--text3); text-transform:uppercase; letter-spacing:0.04em; }
+
+  /* ── ZONE PILLS ── */
+  .zone-north { background:#FEF3D0; color:#6B4200; }
+  .zone-south { background:#D6EDFA; color:#0A3C6A; }
+  .zone-east  { background:#D6F0E6; color:#0A4A30; }
+  .zone-west  { background:#E8D9FA; color:#3A1A6B; }
+
+  /* ── FILTER CONTROLS ── */
+  .filter-row { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:center; }
+  select { font-size:12px; padding:7px 10px; border:1.5px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--text); cursor:pointer; font-weight:500; }
+  input[type=text] { font-size:12px; padding:7px 10px; border:1.5px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--text); }
+  .sort-dir-btn { padding:7px 12px; font-size:12px; font-weight:600; border:1.5px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--blue); cursor:pointer; font-family:var(--font); min-width:110px; text-align:center; }
+  .sort-dir-btn:hover { background:var(--blue-bg); }
+
+  /* ── LAYOUT HELPERS ── */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .three-col { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  @media(max-width:800px){ .two-col,.three-col { grid-template-columns:1fr; } }
+  .section-label { font-size:11px; font-weight:700; color:var(--text3); margin-bottom:10px; margin-top:4px; text-transform:uppercase; letter-spacing:0.05em; }
+  .gap-alert { background:var(--red-bg); border:1px solid rgba(196,48,48,0.3); border-radius:var(--radius-lg); padding:13px 16px; margin-bottom:14px; font-size:12px; color:var(--red-text); font-weight:500; }
+  .gap-ok    { background:var(--green-bg); border:1px solid rgba(26,140,94,0.3); border-radius:var(--radius-lg); padding:13px 16px; margin-bottom:14px; font-size:12px; color:var(--green-text); font-weight:500; }
+
+  /* ── DRILL DOWN ── */
+  .drill-header { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+  .avatar { width:46px; height:46px; border-radius:50%; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex-shrink:0; }
+  .cmp-good { color:var(--green-text); font-weight:600; } .cmp-bad { color:var(--red-text); font-weight:600; }
+  .i-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:12px; }
+  .i-name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .i-val  { font-weight:600; min-width:36px; text-align:right; }
+
+  /* ── BUTTON & CODE ── */
+  .btn { font-size:12px; padding:7px 14px; border:1px solid var(--blue); border-radius:var(--radius); background:var(--blue); color:#fff; cursor:pointer; font-family:var(--font); font-weight:600; }
+  .btn:hover { background:var(--blue-dark); }
+  .code-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px; }
+  .code-toolbar span { font-size:12px; color:var(--text3); }
+  .code-block { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg); padding:16px; overflow-x:auto; font-family:var(--mono); font-size:11px; line-height:1.7; color:var(--text); white-space:pre; max-height:500px; }
+  .empty { text-align:center; padding:48px 20px; color:var(--text3); font-size:13px; }
+
+  /* ── ZONE CARD ── */
+  .zone-card { background:var(--bg); border:1.5px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; box-shadow:0 1px 4px rgba(15,31,75,0.06); }
+  .zone-card .zone-name { font-size:14px; font-weight:700; color:var(--blue); margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .zone-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-bottom:16px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <h1>📞 Calling Performance Dashboard</h1>
+      <div class="header-sub" id="data-summary">Built-in data loaded · Upload CSVs below to refresh · 14 Apr 2026</div>
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.8);text-align:right">
+      <div id="zone-summary-header"></div>
+    </div>
+  </div>
+
+  <!-- CSV UPLOADS — collapsible -->
+  <div class="upload-toggle">
+    <button class="upload-toggle-btn" id="uploadToggleBtn" onclick="toggleUploadPanel()">
+      Upload Data <span class="arrow">&#9660;</span>
+    </button>
+    <div class="upload-status-row" id="uploadStatusRow">
+      <span><span class="upload-dot dot-ok"></span><span id="calling-status-mini">Calling: built-in</span></span>
+      <span><span class="upload-dot dot-warn" id="crm-dot"></span><span id="crm-status-mini">CRM Summary: loading…</span></span>
+    </div>
+  </div>
+  <div class="upload-panel" id="uploadPanel">
+    <div class="upload-row">
+
+      <!-- CALLING APP CSV -->
+      <div class="upload-box">
+        <div class="ub-label">Calling App CSV</div>
+        <label class="ub-file-row" id="calling-file-row" for="callingFile">
+          <span class="ub-choose-btn">Choose File</span>
+          <span class="ub-filename" id="calling-filename">No file chosen</span>
+        </label>
+        <input type="file" id="callingFile" accept=".csv" onchange="loadCallingCSV(this)">
+        <div class="upload-status status-ok" id="calling-status">Using built-in data</div>
+        <div class="ub-hint">LSQ Name · ISM Name · Avg Time Between Calls · Answered calls · Calls above 5 mins · Total Calls · Unique Calls · Total Duration · Good leads Marked · Home Visit booked · Points · Score board · Date · Zone</div>
+      </div>
+
+      <!-- CRM SUMMARY CSV -->
+      <div class="upload-box">
+        <div class="ub-label">CRM Summary CSV</div>
+        <label class="ub-file-row" id="crm-file-row" for="crmFile">
+          <span class="ub-choose-btn">Choose File</span>
+          <span class="ub-filename" id="crm-filename">No file chosen</span>
+        </label>
+        <input type="file" id="crmFile" accept=".csv" onchange="loadCRMCSV(this)">
+        <div class="upload-status status-ok" id="crm-status">Auto-loading from Google Sheet…</div>
+        <button onclick="loadCRMFromSheet()" style="margin-top:6px;font-size:11px;padding:4px 12px;border:1px solid var(--blue);border-radius:6px;background:var(--blue-bg);color:var(--blue);cursor:pointer;font-weight:600">↻ Refresh from Sheet</button>
+        <div class="ub-hint">LSQ Name · Owner (unique calls) · GL CALLS · PAYMENT CALLS · HV CALLS · AI CALLS · CTA CALLS · HV CHURNING · EVEN PAY · Date · POD Lead Name · Zone</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DATE BAR -->
+  <div class="date-bar">
+    <label>View:</label>
+    <select id="quickRange" onchange="applyQuickRange()">
+      <option value="all">All dates</option>
+      <option value="today">Today</option>
+      <option value="7">Last 7 days</option>
+      <option value="30">Last 30 days</option>
+      <option value="week">This week</option>
+      <option value="month">This month</option>
+      <option value="custom">Custom range</option>
+    </select>
+    <span class="sep">or</span>
+    <label>From:</label><input type="date" id="dateFrom" onchange="applyCustomRange()">
+    <label>To:</label><input type="date" id="dateTo" onchange="applyCustomRange()">
+    <label style="margin-left:8px">Group by:</label>
+    <select id="groupBy" onchange="rebuildAll()">
+      <option value="day">Day</option>
+      <option value="week">Week</option>
+      <option value="month">Month</option>
+    </select>
+    <label style="margin-left:8px">Zone:</label>
+    <select id="zoneFilter" onchange="applyZoneFilter()">
+      <option value="all">All zones</option>
+    </select>
+    <span id="date-range-info">All dates shown</span>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs-wrap">
+    <button class="tab active" onclick="showTab('overview')">Overview</button>
+    <button class="tab" onclick="showTab('meeting')">LSQ Funnel Activity</button>
+    <button class="tab" onclick="showTab('leaderboard')">Leaderboard</button>
+    <button class="tab" onclick="showTab('drill')">IS Drill-down</button>
+    <button class="tab" onclick="showTab('zones')">Runo Call Analysis</button>
+    <button class="tab" onclick="showTab('insights')">Insights</button>
+    <button class="tab" onclick="showTab('crmgap')">CRM vs Calls</button>
+    <button class="tab" onclick="showTab('rawdata')">Raw Data</button>
+    <button class="tab" onclick="showTab('code')">View Code</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="overview" class="section active">
+    <div class="metrics" id="overview-metrics"></div>
+    <!-- Main trend + tier -->
+    <div class="two-col">
+      <div class="chart-card"><div class="chart-title" id="trend-title">Call volume trend</div><div style="position:relative;height:220px"><canvas id="trendChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Tier distribution</div><div style="position:relative;height:220px"><canvas id="scoreChart"></canvas></div></div>
+    </div>
+    <!-- 4 metric mini-charts -->
+    <div class="two-col">
+      <div class="chart-card"><div class="chart-title" id="gl-chart-title">Good Leads — daily</div><div style="position:relative;height:180px"><canvas id="glChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title" id="hv-chart-title">Home Visits booked — daily</div><div style="position:relative;height:180px"><canvas id="hvChart"></canvas></div></div>
+    </div>
+    <div class="two-col">
+      <div class="chart-card"><div class="chart-title" id="active-chart-title">Active IS — daily</div><div style="position:relative;height:180px"><canvas id="activeChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title" id="evenpay-chart-title">Even Pay — daily</div><div style="position:relative;height:180px"><canvas id="evenPayChart"></canvas></div></div>
+    </div>
+    <div class="chart-card"><div class="chart-title">Top 20 by points</div><div style="position:relative;height:280px"><canvas id="pointsChart"></canvas></div></div>
+  </div>
+
+  <!-- MEETING DASHBOARD -->
+  <div id="meeting" class="section">
+    <div id="meeting-content"><div class="empty">Upload the CRM Summary CSV using the Upload Data button above.</div></div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="leaderboard" class="section">
+    <div class="filter-row">
+      <select id="sortCol" onchange="renderLeaderboard()">
+        <option value="score">Sort: Score rank</option>
+        <option value="points">Sort: Points</option>
+        <option value="totalCalls">Sort: Total calls</option>
+        <option value="goodLeads">Sort: Good leads</option>
+        <option value="homeVisit">Sort: Home visits</option>
+        <option value="callsAbove5">Sort: Calls &gt;5 min</option>
+        <option value="avgTime">Sort: Avg call gap</option>
+        <option value="answered">Sort: Answered</option>
+        <option value="unique">Sort: Unique calls</option>
+      </select>
+      <button class="sort-dir-btn" id="sortDirBtn" onclick="toggleSortDir()">↓ Descending</button>
+      <select id="tierFilter" onchange="renderLeaderboard()">
+        <option value="all">All tiers</option>
+        <option value="top">Top (1–15)</option>
+        <option value="mid">Mid (16–35)</option>
+        <option value="low">Needs attention (36+)</option>
+      </select>
+    </div>
+    <div class="tbl-wrap"><table><thead id="lb-head"></thead><tbody id="lb-body"></tbody></table></div>
+  </div>
+
+  <!-- IS DRILL-DOWN -->
+  <div id="drill" class="section">
+    <div class="filter-row" style="align-items:center;gap:10px;margin-bottom:14px">
+      <div style="position:relative;flex:0 0 300px">
+        <input type="text" id="drillSearch" placeholder="Search IS by name..."
+          oninput="filterDrillSelect()"
+          style="width:100%;padding:8px 12px 8px 34px;border:1.5px solid var(--border2);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text)">
+        <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.4;pointer-events:none"
+          width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </div>
+      <select id="isSelect" onchange="renderDrill()" style="min-width:260px;font-size:13px;padding:8px 12px"></select>
+      <span id="drill-match-count" style="font-size:11px;color:var(--text3)"></span>
+    </div>
+    <div id="drill-content"></div>
+  </div>
+
+  <!-- ZONE ANALYSIS -->
+  <div id="zones" class="section">
+    <div class="filter-row" id="zone-tab-filters"></div>
+    <div id="zone-content"></div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div id="insights" class="section">
+    <div class="chart-card"><div class="chart-title" id="insights-trend-title">Team trend</div><div style="position:relative;height:220px"><canvas id="insightsTrendChart"></canvas></div></div>
+    <div id="insights-content"></div>
+  </div>
+
+  <!-- CRM VS CALLS -->
+  <div id="crmgap" class="section"><div id="crm-content"><div class="empty">No CRM CSV loaded yet. Upload your CRM pivot CSV above.</div></div></div>
+
+  <!-- RAW DATA -->
+  <div id="rawdata" class="section">
+    <div class="filter-row">
+      <input type="text" id="rawSearch" placeholder="Search by name..." oninput="renderRaw()" style="width:200px">
+      <select id="rawDataset" onchange="renderRaw()">
+        <option value="calling">Calling data</option>
+        <option value="crm">CRM data</option>
+      </select>
+    </div>
+    <div class="tbl-wrap"><table><thead id="raw-head"></thead><tbody id="raw-body"></tbody></table></div>
+  </div>
+
+  <!-- VIEW CODE -->
+  <div id="code" class="section">
+    <div class="code-toolbar"><span>Full source — save as .html to run standalone</span><button class="btn" onclick="copyCode()">Copy all code</button></div>
+    <div class="code-block" id="code-display"></div>
+  </div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   SECTION 1: BUILT-IN DATA
+   LSQ Name = CRM / LeadSquared name
+   ISM Name = Calling app name (what appears in the calling CSV)
+   Zone     = North / South / East / West
+   ══════════════════════════════════════════════════════════════ */
+const BUILT_IN_CALLING = [
+  {lsqName:"Abrar Khan",      name:"Abrar Khan",               date:"2026-04-14",avgTime:6.3, answered:23,callsAbove5:13,totalCalls:77, unique:68, dur:"01:32:02",goodLeads:2,homeVisit:0,points:6,score:5,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Akshay Kumar Rana",name:"Akshay Kumar Rana",       date:"2026-04-14",avgTime:7.1, answered:12,callsAbove5:4, totalCalls:16, unique:13, dur:"00:12:19",goodLeads:0,homeVisit:0,points:2,score:18, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Aman",            name:"Bharathi Vyshalli",         date:"2026-04-14",avgTime:5.0, answered:1, callsAbove5:1, totalCalls:2,  unique:1,  dur:"00:07:23",goodLeads:0,homeVisit:0,points:1,score:35, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Amruta",          name:"Rahul Gowda R",             date:"2026-04-14",avgTime:52.0,answered:0, callsAbove5:1, totalCalls:1,  unique:2,  dur:"00:00:00",goodLeads:0,homeVisit:0,points:0,score:37, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Aniket",          name:"Deekshitha Rai G J",        date:"2026-04-14",avgTime:1.7, answered:13,callsAbove5:1, totalCalls:36, unique:28, dur:"00:15:36",goodLeads:0,homeVisit:1,points:6,score:3,  zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Anitha V",        name:"Kavitha R",                 date:"2026-04-14",avgTime:2.7, answered:12,callsAbove5:2, totalCalls:23, unique:17, dur:"00:09:11",goodLeads:0,homeVisit:0,points:2,score:15, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Ankit Raj",       name:"Manohar Krishna Challagu",  date:"2026-04-14",avgTime:8.8, answered:7, callsAbove5:3, totalCalls:9,  unique:8,  dur:"00:25:18",goodLeads:0,homeVisit:0,points:3,score:12, zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Archana Raju Mane",name:"Monisha",                  date:"2026-04-14",avgTime:3.6, answered:14,callsAbove5:6, totalCalls:21, unique:16, dur:"00:10:03",goodLeads:0,homeVisit:0,points:2,score:17, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Ashik Kumar P",   name:"Mubarak Pasha",             date:"2026-04-14",avgTime:5.4, answered:5, callsAbove5:2, totalCalls:9,  unique:5,  dur:"00:13:28",goodLeads:1,homeVisit:1,points:5,score:6,  zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Ashwini",         name:"Nehali M Shingadi",         date:"2026-04-14",avgTime:2.6, answered:9, callsAbove5:3, totalCalls:27, unique:24, dur:"00:04:48",goodLeads:0,homeVisit:0,points:3,score:11, zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Bharath C",       name:"Rekha Devi",                date:"2026-04-14",avgTime:0.0, answered:0, callsAbove5:0, totalCalls:0,  unique:0,  dur:"00:00:00",goodLeads:0,homeVisit:0,points:0,score:40, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Bharathi Vyshalli",name:"Satish Kumar",             date:"2026-04-14",avgTime:3.7, answered:3, callsAbove5:2, totalCalls:10, unique:9,  dur:"00:04:31",goodLeads:0,homeVisit:0,points:1,score:32, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"chandan.k",       name:"Shashikala",                date:"2026-04-14",avgTime:2.0, answered:9, callsAbove5:2, totalCalls:23, unique:14, dur:"00:08:35",goodLeads:0,homeVisit:0,points:2,score:19, zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Chandana R",      name:"Thanuja K",                 date:"2026-04-14",avgTime:4.6, answered:5, callsAbove5:6, totalCalls:17, unique:17, dur:"00:06:49",goodLeads:0,homeVisit:0,points:2,score:21, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Deekshitha Rai G J",name:"Akshay Kumar Rana",       date:"2026-04-14",avgTime:8.9, answered:5, callsAbove5:6, totalCalls:11, unique:9,  dur:"00:11:07",goodLeads:0,homeVisit:0,points:2,score:27, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Harshita Goyal",  name:"Chandana R",                date:"2026-04-14",avgTime:1.0, answered:1, callsAbove5:0, totalCalls:2,  unique:2,  dur:"00:00:05",goodLeads:1,homeVisit:1,points:4,score:9,  zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Jai Ganesh",      name:"Kundan Das",                date:"2026-04-14",avgTime:0.0, answered:0, callsAbove5:0, totalCalls:0,  unique:0,  dur:"00:00:00",goodLeads:0,homeVisit:0,points:0,score:40, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Jayraj Suhas Bansode",name:"Abhishek Kumawat",      date:"2026-04-14",avgTime:1.0, answered:7, callsAbove5:0, totalCalls:25, unique:18, dur:"00:03:33",goodLeads:0,homeVisit:0,points:2,score:20, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Karan Pawar",     name:"Ashik Kumar P",             date:"2026-04-14",avgTime:2.0, answered:2, callsAbove5:0, totalCalls:2,  unique:2,  dur:"00:18:05",goodLeads:0,homeVisit:0,points:2,score:30, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"Kavitha R",       name:"Ayushi Gupta",              date:"2026-04-14",avgTime:0.0, answered:0, callsAbove5:0, totalCalls:0,  unique:0,  dur:"00:00:00",goodLeads:0,homeVisit:0,points:0,score:40, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Mamta Lihare",    name:"chandan.k",                 date:"2026-04-14",avgTime:1.6, answered:18,callsAbove5:2, totalCalls:37, unique:31, dur:"00:15:30",goodLeads:0,homeVisit:0,points:4,score:8,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Monisha",         name:"Harshita Goyal",            date:"2026-04-14",avgTime:23.5,answered:0, callsAbove5:1, totalCalls:3,  unique:1,  dur:"00:00:00",goodLeads:3,homeVisit:0,points:2,score:39, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Mubarak Pasha",   name:"nikhilsingh",               date:"2026-04-14",avgTime:4.5, answered:30,callsAbove5:18,totalCalls:116,unique:76, dur:"00:55:06",goodLeads:0,homeVisit:0,points:4,score:27, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Nikhil Sambhaji Gaikwad",name:"Nikhil Sambhaji Gaikwad",date:"2026-04-14",avgTime:8.7,answered:29,callsAbove5:21,totalCalls:57,unique:45,dur:"00:54:27",goodLeads:0,homeVisit:1,points:5,score:15,zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"nikhilsingh",     name:"Karan Pawar",               date:"2026-04-14",avgTime:4.0, answered:38,callsAbove5:13,totalCalls:133,unique:109,dur:"00:51:55",goodLeads:0,homeVisit:0,points:5,score:21, zone:"West", podLead:"Kuldeep d"},
+  {lsqName:"PAYAL Roy",       name:"PAYAL Roy",                 date:"2026-04-14",avgTime:5.5, answered:34,callsAbove5:18,totalCalls:98, unique:87, dur:"00:56:58",goodLeads:1,homeVisit:0,points:5,score:16, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Prerona",         name:"Prerona",                   date:"2026-04-14",avgTime:8.4, answered:28,callsAbove5:20,totalCalls:63, unique:53, dur:"00:24:00",goodLeads:0,homeVisit:0,points:2,score:43, zone:"North",podLead:"Chaitanya"},
+  {lsqName:"Rahul gowda R",   name:"Rahul gowda R",             date:"2026-04-14",avgTime:7.1, answered:33,callsAbove5:19,totalCalls:64, unique:34, dur:"01:09:01",goodLeads:1,homeVisit:0,points:4,score:26, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Rajat Kumar Chaubey",name:"Rajat Kumar Chaubey",    date:"2026-04-14",avgTime:9.1, answered:10,callsAbove5:18,totalCalls:58, unique:47, dur:"00:19:42",goodLeads:1,homeVisit:0,points:3,score:40, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Riya Praval Mukharji",name:"Riya Praval Mukharji",  date:"2026-04-14",avgTime:9.5, answered:32,callsAbove5:18,totalCalls:56, unique:50, dur:"01:03:33",goodLeads:2,homeVisit:0,points:5,score:17, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Riya Rai",        name:"Riya Rai",                  date:"2026-04-14",avgTime:6.9, answered:37,callsAbove5:12,totalCalls:75, unique:61, dur:"01:25:02",goodLeads:1,homeVisit:0,points:5,score:13, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"rutika dhumal",   name:"rutika dhumal",             date:"2026-04-14",avgTime:6.6, answered:17,callsAbove5:15,totalCalls:63, unique:43, dur:"00:42:21",goodLeads:2,homeVisit:1,points:6,score:6,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Safia Mariam",    name:"Safia Mariam",              date:"2026-04-14",avgTime:7.0, answered:23,callsAbove5:17,totalCalls:73, unique:54, dur:"00:43:03",goodLeads:1,homeVisit:1,points:6,score:8,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Sagar Suresh Jalkote",name:"Sagar Suresh Jalkote",  date:"2026-04-14",avgTime:5.8, answered:19,callsAbove5:12,totalCalls:60, unique:53, dur:"00:32:41",goodLeads:2,homeVisit:0,points:4,score:28, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Sakina Sharrif",  name:"Sakina Sharrif",            date:"2026-04-14",avgTime:6.8, answered:17,callsAbove5:25,totalCalls:75, unique:66, dur:"00:55:31",goodLeads:1,homeVisit:1,points:6,score:4,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Sakshika Suman",  name:"Sakshika Suman",            date:"2026-04-14",avgTime:5.0, answered:29,callsAbove5:15,totalCalls:102,unique:87, dur:"00:43:12",goodLeads:2,homeVisit:0,points:5,score:12, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Sanket Londhe",   name:"Sanket Londhe",             date:"2026-04-14",avgTime:4.9, answered:42,callsAbove5:14,totalCalls:103,unique:65, dur:"01:11:23",goodLeads:1,homeVisit:0,points:5,score:14, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Sanmoy Banerjee", name:"Sanmoy Banerjee",           date:"2026-04-14",avgTime:10.8,answered:17,callsAbove5:19,totalCalls:50, unique:41, dur:"00:27:56",goodLeads:1,homeVisit:0,points:3,score:37, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Gandluru Satish Kumar",name:"Gandluru Satish Kumar",date:"2026-04-14",avgTime:7.0, answered:21,callsAbove5:15,totalCalls:73, unique:65, dur:"00:14:40",goodLeads:0,homeVisit:0,points:2,score:44, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Shashank Pandey", name:"Shashank Pandey",           date:"2026-04-14",avgTime:6.7, answered:46,callsAbove5:21,totalCalls:83, unique:64, dur:"01:15:46",goodLeads:4,homeVisit:0,points:7,score:2,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Shashikala",      name:"Shashikala",                date:"2026-04-14",avgTime:17.6,answered:11,callsAbove5:7, totalCalls:29, unique:19, dur:"00:08:01",goodLeads:0,homeVisit:0,points:1,score:46, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Suraj Ashok Pal", name:"Suraj Ashok Pal",           date:"2026-04-14",avgTime:11.5,answered:23,callsAbove5:22,totalCalls:48, unique:36, dur:"01:15:31",goodLeads:0,homeVisit:1,points:5,score:11, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Teja Reddy",      name:"Teja Reddy",                date:"2026-04-14",avgTime:7.7, answered:21,callsAbove5:9, totalCalls:66, unique:54, dur:"00:19:27",goodLeads:2,homeVisit:0,points:4,score:33, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Tejas Suresh Shiyale",name:"Tejas Suresh Shiyale",  date:"2026-04-14",avgTime:3.0, answered:0, callsAbove5:1, totalCalls:4,  unique:1,  dur:"00:00:00",goodLeads:3,homeVisit:0,points:2,score:42, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"TEJASVINI",       name:"TEJASVINI",                 date:"2026-04-14",avgTime:9.3, answered:14,callsAbove5:15,totalCalls:49, unique:42, dur:"00:50:40",goodLeads:2,homeVisit:0,points:4,score:25, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Thanuja K",       name:"Thanuja K",                 date:"2026-04-14",avgTime:4.4, answered:44,callsAbove5:26,totalCalls:120,unique:107,dur:"01:16:48",goodLeads:1,homeVisit:0,points:6,score:7,  zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Velugu Manoj Yadav",name:"Velugu Manoj Yadav",      date:"2026-04-14",avgTime:11.8,answered:22,callsAbove5:18,totalCalls:46, unique:28, dur:"01:10:09",goodLeads:1,homeVisit:0,points:4,score:29, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Vrushab",         name:"Vrushab",                   date:"2026-04-14",avgTime:12.1,answered:16,callsAbove5:16,totalCalls:44, unique:36, dur:"00:29:47",goodLeads:1,homeVisit:0,points:3,score:39, zone:"South",podLead:"Deepak Prajapati"},
+  {lsqName:"Chandana R",      name:"Chandana R",                date:"2026-04-14",avgTime:6.3, answered:44,callsAbove5:28,totalCalls:86, unique:59, dur:"01:12:54",goodLeads:2,homeVisit:2,points:10,score:1, zone:"South",podLead:"Deepak Prajapati"}
+];
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 2: STATE
+   ══════════════════════════════════════════════════════════════ */
+let callingData  = BUILT_IN_CALLING.map(r => ({...r, durMins: durToMins(r.dur)}));
+let crmData      = [];
+let filteredData = [...callingData];
+let filteredCRM   = [];  // crmData filtered by date+zone
+let charts       = {};
+let sortAsc      = false;
+let activeZone   = 'all';
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 3: HELPERS
+   ══════════════════════════════════════════════════════════════ */
+function durToMins(d) {
+  if (!d || !d.includes(':')) return 0;
+  const p = d.split(':');
+  return Math.round((parseInt(p[0])*60 + parseInt(p[1]) + parseInt(p[2]||0)/60)*10)/10;
+}
+
+function normaliseDate(raw) {
+  if (!raw) return '';
+  raw = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0,10);
+  const dm = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dm) return `${dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`;
+  const d = new Date(raw);
+  if (!isNaN(d)) return d.toISOString().slice(0,10);
+  return '';
+}
+
+function getGroupKey(dateStr, groupBy) {
+  if (!dateStr) return 'Unknown';
+  if (groupBy === 'day')   return dateStr;
+  if (groupBy === 'month') return dateStr.slice(0,7);
+  if (groupBy === 'week')  {
+    const d = new Date(dateStr); const dow = (d.getDay()+6)%7;
+    const mon = new Date(d); mon.setDate(d.getDate()-dow);
+    return 'W/C '+mon.toISOString().slice(0,10);
+  }
+  return dateStr;
+}
+
+const avg = (arr, k) => {
+  const a = arr.filter(d => (d.totalCalls||0) > 0);
+  if (!a.length) return 0;
+  return Math.round(a.reduce((s,d) => s+(d[k]||0), 0)/a.length*10)/10;
+};
+
+const getTier   = s => s<=15 ? 'top' : s<=35 ? 'mid' : 'low';
+const tierBadge = s => {
+  const t = getTier(s);
+  return t==='top' ? '<span class="badge b-green">Top</span>'
+       : t==='mid' ? '<span class="badge b-amber">Mid</span>'
+       :             '<span class="badge b-red">Needs attn</span>';
+};
+
+const zoneBadge = z => {
+  if (!z) return '';
+  const zl = (z||'').toLowerCase();
+  const cls = zl==='north'?'zone-north':zl==='south'?'zone-south':zl==='east'?'zone-east':'zone-west';
+  return `<span class="badge ${cls}">${z}</span>`;
+};
+
+const miniBar = (v, max, color) => {
+  const w = Math.min(100, max>0 ? Math.round(v/max*100) : 0);
+  return `<span class="bar-wrap"><span class="bar-fill" style="width:${w}%;background:${color};display:block"></span></span>`;
+};
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function aggregateByIS(rows) {
+  const map = {};
+  rows.forEach(r => {
+    const key = r.name;
+    if (!map[key]) { map[key] = {...r, _count:1}; }
+    else {
+      const m = map[key];
+      ['answered','callsAbove5','totalCalls','unique','goodLeads','homeVisit','points','durMins'].forEach(k => m[k] += r[k]||0);
+      m.avgTime = Math.round((m.avgTime*m._count + (r.avgTime||0))/(m._count+1)*10)/10;
+      m.score = Math.min(m.score, r.score||99);
+      m._count++;
+    }
+  });
+  return Object.values(map);
+}
+
+function aggregateByPeriod(rows) {
+  const groupBy = document.getElementById('groupBy').value;
+  const map = {};
+  rows.forEach(r => {
+    const key = getGroupKey(r.date, groupBy);
+    if (!map[key]) map[key] = {period:key, totalCalls:0, answered:0, goodLeads:0, points:0};
+    map[key].totalCalls += r.totalCalls||0;
+    map[key].answered   += r.answered||0;
+    map[key].goodLeads  += r.goodLeads||0;
+    map[key].points     += r.points||0;
+  });
+  return Object.values(map).sort((a,b) => a.period.localeCompare(b.period));
+}
+
+function getZones() {
+  const zones = [...new Set(callingData.map(r => r.zone).filter(Boolean))].sort();
+  return zones;
+}
+
+function populateZoneFilter() {
+  const sel = document.getElementById('zoneFilter');
+  const zones = getZones();
+  sel.innerHTML = '<option value="all">All zones</option>' + zones.map(z => `<option value="${z}">${z}</option>`).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 4: CSV PARSERS
+   Calling CSV has columns: LSQ Name, ISM Name, Avg Time Between Calls,
+   Answered calls, Calls above 5 mins, Total Calls, Unique Calls,
+   Total Duration, Good leads Marked, Home Visit booked, Points,
+   Score board, Date, POD Lead Name, Zone
+   ══════════════════════════════════════════════════════════════ */
+function parseCallingCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+
+  // Map CSV column headers → object keys
+  const colMap = {
+    'LSQ Name':'lsqName', 'ISM Name':'name',
+    'Avg Time Between Calls (r':'avgTime','Avg Time Between Calls':'avgTime',
+    'Answered calls':'answered','Calls above 5 mins':'callsAbove5',
+    'Total Calls':'totalCalls','Unique Calls':'unique',
+    'Total Duration':'dur','Good leads Marked':'goodLeads',
+    'Home Visit booked':'homeVisit','Points':'points',
+    'Score board':'score','Date':'dateRaw',
+    'POD Lead Name':'podLead','Zone':'zone'
+  };
+
+  return lines.slice(1).filter(l=>l.trim()).map(line => {
+    const vals = line.split(',').map(v=>v.trim().replace(/^"|"$/g,''));
+    const obj  = {};
+    headers.forEach((h,i) => {
+      const mapped = Object.keys(colMap).find(k => h.toLowerCase().startsWith(k.toLowerCase()));
+      obj[mapped ? colMap[mapped] : h] = vals[i]||'';
+    });
+    const row = {
+      lsqName: obj.lsqName || obj.name || '',
+      name:    obj.name || obj.lsqName || '',
+      date:    normaliseDate(obj.dateRaw||obj.date||''),
+      avgTime: parseFloat(obj.avgTime)||0,
+      answered:parseInt(obj.answered)||0,
+      callsAbove5:parseInt(obj.callsAbove5)||0,
+      totalCalls:parseInt(obj.totalCalls)||0,
+      unique:  parseInt(obj.unique)||0,
+      dur:     obj.dur||'00:00:00',
+      goodLeads:parseInt(obj.goodLeads)||0,
+      homeVisit:parseInt(obj.homeVisit)||0,
+      points:  parseInt(obj.points)||0,
+      score:   parseInt(obj.score)||99,
+      zone:    obj.zone||'',
+      podLead: obj.podLead||'',
+      durMins: durToMins(obj.dur||'00:00:00')
+    };
+    return row;
+  }).filter(r=>r.name||r.lsqName);
+}
+
+function parseCRMCSV(text) {
+  const allLines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+
+  // Find header row — must contain 'LSQ Name', 'IS NAME', or 'Owner'
+  let headerIdx = -1;
+  for (let i = 0; i < allLines.length; i++) {
+    const cols = allLines[i].split(',').map(c=>c.trim().replace(/^"|"$/g,'').toUpperCase());
+    if (cols.includes('LSQ NAME') || cols.includes('IS NAME') || cols.includes('OWNER')) {
+      headerIdx = i; break;
+    }
+  }
+  if (headerIdx === -1) throw new Error('No LSQ Name / IS NAME / Owner column found');
+
+  const rawHeaders = allLines[headerIdx].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+
+  // Map both new Summary format and old COUNTA pivot format → unified fields
+  const colMap = {
+    // ── IDENTITY — IS name ──
+    'Owner':                               'name',         // pivot: Owner = IS name
+    'LSQ Name':                            'name',
+    'IS NAME':                             'name',
+
+    // ── TOTAL ACTIVITIES ──
+    'COUNTA of Owner':                     'uniqueCalls',  // pivot: COUNTA of Owner = total contacts
+    'Unique Calls':                        'uniqueCalls',
+    'GL CALLS':                            'glCalls',
+    'COUNTA of Good lead validation Date': 'glCalls',
+    'PAYMENT CALLS':                       'paymentCalls',
+    'COUNTA of Expected Amount':           'paymentCalls',
+    'HV CALLS':                            'hvCalls',
+    'COUNTA of Home Visit Follow Up':      'hvCalls',
+    'AI CALLS':                            'aiCalls',
+    'COUNTA of AI Activated At':           'aiCalls',
+    'CTA CALLS':                           'ctaCalls',
+    'COUNTA of User Claim Discount':       'ctaCalls',
+    'HV CHURNING':                         'hvChurning',
+    'SUM of Service call update':          'hvChurning',
+    'EVEN PAY':                            'evenPay',
+    'COUNTA of Even pay consultation fee': 'evenPay',
+    'Date':                                'dateRaw',
+    'POD Lead Name':                       'podLead',
+    'Zone':                                'zone',
+    // legacy compat
+    'crmContacts':                         'uniqueCalls',
+  };
+
+  const seen = new Set();
+  const colIdx = {};
+  rawHeaders.forEach((h, i) => {
+    const field = colMap[h.trim()];
+    if (field && !seen.has(field)) { seen.add(field); colIdx[field] = i; }
+  });
+
+  const results = [];
+  for (const line of allLines.slice(headerIdx + 1)) {
+    if (!line.trim()) continue;
+    const vals = line.split(',').map(v=>v.trim().replace(/^"|"$/g,''));
+    const nameVal = colIdx['name'] !== undefined ? vals[colIdx['name']] : vals[0];
+    if (!nameVal || nameVal.toLowerCase() === 'grand total' || nameVal === '#N/A' || nameVal.trim() === '') continue;
+    // Clean #N/A values from formula cells
+    const cleanVal = (v) => (!v || v === '#N/A' || v === 'N/A') ? '' : v.trim();
+    results.push({
+      name:           nameVal.trim(),
+      // Keep crmContacts as alias for uniqueCalls for backward compat
+      uniqueCalls:    parseInt(vals[colIdx['uniqueCalls']]) || 0,
+      crmContacts:    parseInt(vals[colIdx['uniqueCalls']]) || 0,
+      glCalls:        parseInt(vals[colIdx['glCalls']])     || 0,
+      crmGoodLeads:   parseInt(vals[colIdx['glCalls']])     || 0,
+      paymentCalls:   parseInt(vals[colIdx['paymentCalls']])|| 0,
+      crmExpectedAmt: parseInt(vals[colIdx['paymentCalls']])|| 0,
+      hvCalls:        parseInt(vals[colIdx['hvCalls']])     || 0,
+      crmHomeVisit:   parseInt(vals[colIdx['hvCalls']])     || 0,
+      aiCalls:        parseInt(vals[colIdx['aiCalls']])     || 0,
+      crmAIActivated: parseInt(vals[colIdx['aiCalls']])     || 0,
+      ctaCalls:       parseInt(vals[colIdx['ctaCalls']])    || 0,
+      hvChurning:     parseInt(vals[colIdx['hvChurning']])  || 0,
+      evenPay:        parseInt(vals[colIdx['evenPay']])     || 0,
+      crmEvenPay:     parseInt(vals[colIdx['evenPay']])     || 0,
+      date:           normaliseDate(cleanVal(vals[colIdx['dateRaw']] || '')),
+      podLead:        cleanVal(vals[colIdx['podLead']] || ''),
+      zone:           cleanVal(vals[colIdx['zone']]    || ''),
+    });
+  }
+  return results;
+}
+
+
+function loadCallingCSV(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      callingData = parseCallingCSV(e.target.result);
+      document.getElementById('calling-status').className='upload-status status-ok';
+      document.getElementById('calling-status').textContent=`Loaded: ${callingData.length} rows from ${file.name}`;
+      document.getElementById('calling-status-mini').textContent=`Calling: ${callingData.length} rows`;
+      // Update filename display
+      const cfn = document.getElementById('calling-filename');
+      if(cfn) cfn.textContent = file.name;
+      const cfr = document.getElementById('calling-file-row');
+      if(cfr) cfr.classList.add('loaded');
+      document.getElementById('data-summary').textContent=`${file.name} · ${callingData.length} rows`;
+      populateZoneFilter();
+      applyDateFilter();
+      rebuildAll();
+    } catch(err) {
+      document.getElementById('calling-status').className='upload-status status-err';
+      document.getElementById('calling-status').textContent='Error: '+err.message;
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   AUTO-LOAD CRM DATA FROM PUBLISHED GOOGLE SHEET
+   Fetches the sheet as CSV on page open — no manual upload needed
+   File upload button stays as a manual override fallback
+   ══════════════════════════════════════════════════════════════ */
+
+// Published Google Sheet CSV URL
+// To update: File → Share → Publish to web → CSV → copy URL
+const CRM_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTyWNCPaEyU6gKMvU8a2v8mesw7GCoihyiUHQxFII6-54DxgymST8RXbnPcxSjTg-CsBepvAauFdll2/pub?gid=2118303044&single=true&output=csv';
+
+function loadCRMFromSheet() {
+  const statusEl  = document.getElementById('crm-status');
+  const statusDot = document.getElementById('crm-dot');
+  const statusMini= document.getElementById('crm-status-mini');
+  const fileRow   = document.getElementById('crm-file-row');
+  const fileNameEl= document.getElementById('crm-filename');
+
+  const setStatus = (cls, txt, mini) => {
+    if(statusEl)   { statusEl.className='upload-status ' + cls; statusEl.textContent = txt; }
+    if(statusMini) statusMini.textContent = mini;
+  };
+
+  setStatus('', 'Loading from Google Sheet…', 'CRM Summary: loading…');
+
+  // Try multiple CORS proxy strategies in order
+  // Strategy 1: allorigins (most reliable for CSV)
+  // Strategy 2: corsproxy.io
+  // Strategy 3: direct (works when hosted on a server, not file://)
+  const proxies = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(CRM_SHEET_URL)}`,
+    `https://corsproxy.io/?${encodeURIComponent(CRM_SHEET_URL)}`,
+    CRM_SHEET_URL  // direct — works if hosted on GitHub Pages / web server
+  ];
+
+  function tryProxy(index) {
+    if (index >= proxies.length) {
+      setStatus('status-warn',
+        'Auto-load failed — CORS blocked. Upload CSV manually using the button above.',
+        'CRM Summary: not loaded');
+      console.warn('All proxies failed. Open from a web server or upload CSV manually.');
+      return;
+    }
+
+    const url = proxies[index];
+    console.log('Trying proxy ' + (index+1) + ':', url.substring(0,60) + '…');
+
+    fetch(url, { cache: 'no-cache' })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then(csvText => {
+        if (!csvText || csvText.trim().length < 10) throw new Error('Empty response');
+        // Detect if we got an error page instead of CSV
+        if (csvText.trim().startsWith('<')) throw new Error('Got HTML not CSV');
+
+        crmData = parseCRMCSV(csvText);
+        if (crmData.length === 0) throw new Error('Parsed 0 rows — check sheet is published');
+
+        applyDateFilter();
+        setStatus('status-ok',
+          `Live: ${crmData.length} rows from Google Sheet`,
+          `CRM Summary: ${crmData.length} rows (live)`);
+        if(statusDot)  statusDot.className = 'upload-dot dot-ok';
+        if(fileNameEl) fileNameEl.textContent = 'Google Sheet (live)';
+        if(fileRow)    fileRow.classList.add('loaded');
+
+        buildOverview();
+        buildMeeting();
+        buildCRMGap();
+        console.log('✅ CRM sheet loaded via proxy ' + (index+1) + ': ' + crmData.length + ' rows');
+      })
+      .catch(err => {
+        console.warn('Proxy ' + (index+1) + ' failed:', err.message, '— trying next…');
+        tryProxy(index + 1);
+      });
+  }
+
+  tryProxy(0);
+}
+
+function loadCRMCSV(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      crmData = parseCRMCSV(e.target.result);
+      applyDateFilter(); // sets filteredCRM with current date+zone
+      document.getElementById('crm-status').className='upload-status status-ok';
+      document.getElementById('crm-status').textContent=`Loaded: ${crmData.length} ISes from ${file.name}`;
+      document.getElementById('crm-status-mini').textContent=`CRM Pivot: ${crmData.length} IS`;
+      document.getElementById('crm-dot').className='upload-dot dot-ok';
+      // Update filename display
+      const xfn = document.getElementById('crm-filename');
+      if(xfn) xfn.textContent = file.name;
+      const xfr = document.getElementById('crm-file-row');
+      if(xfr) xfr.classList.add('loaded');
+      buildOverview(); // refresh CRM scorecard metrics
+      buildMeeting();
+      buildCRMGap();
+    } catch(err) {
+      document.getElementById('crm-status').className='upload-status status-err';
+      document.getElementById('crm-status').textContent='Error: '+err.message;
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 5: DATE + ZONE FILTERING
+   ══════════════════════════════════════════════════════════════ */
+function applyQuickRange() {
+  const v = document.getElementById('quickRange').value;
+  const today = new Date().toISOString().slice(0,10);
+  const df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
+  if (v==='today')  { df.value=today; dt.value=today; }
+  else if (v==='7') { const d=new Date(); d.setDate(d.getDate()-6); df.value=d.toISOString().slice(0,10); dt.value=today; }
+  else if (v==='30'){ const d=new Date(); d.setDate(d.getDate()-29); df.value=d.toISOString().slice(0,10); dt.value=today; }
+  else if (v==='week'){ const d=new Date(); const dow=(d.getDay()+6)%7; const mon=new Date(d); mon.setDate(d.getDate()-dow); df.value=mon.toISOString().slice(0,10); dt.value=today; }
+  else if (v==='month'){ df.value=today.slice(0,7)+'-01'; dt.value=today; }
+  else { df.value=''; dt.value=''; }
+  applyDateFilter(); rebuildAll();
+}
+
+function applyCustomRange() { document.getElementById('quickRange').value='custom'; applyDateFilter(); rebuildAll(); }
+
+function applyZoneFilter() {
+  activeZone = document.getElementById('zoneFilter').value;
+  applyDateFilter(); rebuildAll();
+}
+
+function applyDateFilter() {
+  const from = document.getElementById('dateFrom').value;
+  const to   = document.getElementById('dateTo').value;
+
+  const filterRows = (rows) => {
+    let r = rows;
+    if (activeZone && activeZone !== 'all') r = r.filter(x => x.zone === activeZone);
+    if (!from && !to) return [...r];
+    return r.filter(x => {
+      if (!x.date) return true;
+      if (from && x.date < from) return false;
+      if (to   && x.date > to)   return false;
+      return true;
+    });
+  };
+
+  filteredData = filterRows(callingData);
+  filteredCRM  = filterRows(crmData);   // always filter CRM by same date+zone
+
+  const info = (!from && !to)
+    ? `${filteredData.length} rows${filteredCRM.length ? ' · ' + filteredCRM.length + ' CRM rows' : ''}`
+    : (from&&to?`${from} → ${to}`:from?`From ${from}`:`To ${to}`)
+      + ` · ${filteredData.length} calling${filteredCRM.length ? ' + ' + filteredCRM.length + ' CRM' : ''}`;
+  document.getElementById('date-range-info').textContent = info;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 6: TAB RENDERERS
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── OVERVIEW ── */
+function buildOverview() {
+  const byIS=aggregateByIS(filteredData);
+  const active=byIS.filter(d=>d.totalCalls>0);
+  const bAvg={totalCalls:avg(byIS,'totalCalls'),answered:avg(byIS,'answered'),
+    goodLeads:avg(byIS,'goodLeads'),points:avg(byIS,'points'),
+    callsAbove5:avg(byIS,'callsAbove5'),avgTime:avg(byIS,'avgTime')};
+
+  // Calling totals
+  const totalGoodLeads  = byIS.reduce((s,d)=>s+(d.goodLeads||0),0);
+  const totalHomeVisits = byIS.reduce((s,d)=>s+(d.homeVisit||0),0);
+
+  // CRM Summary totals
+  const getCRMTotal = field => {
+    if (!crmData.length) return null;
+    return filteredCRM.reduce((s,c)=>s+(c[field]||0),0);
+  };
+  const crm = {
+    uniqueCalls:  getCRMTotal('uniqueCalls'),
+    glCalls:      getCRMTotal('glCalls'),
+    paymentCalls: getCRMTotal('paymentCalls'),
+    hvCalls:      getCRMTotal('hvCalls'),
+    aiCalls:      getCRMTotal('aiCalls'),
+    ctaCalls:     getCRMTotal('ctaCalls'),
+    hvChurning:   getCRMTotal('hvChurning'),
+    evenPay:      getCRMTotal('evenPay'),
+  };
+  const nocrm = !crmData.length;
+  const cv = v => nocrm ? '—' : (v||0).toLocaleString();
+
+  // Shared plain card renderer — no colour classes, just clean white
+  const card = (lbl, val, sub, highlight) =>
+    `<div class="metric" style="${highlight ? 'border-top:2px solid var(--blue)' : ''}">
+      <div class="lbl">${lbl}</div>
+      <div class="val" style="${highlight ? 'color:var(--blue)' : ''}">${val}</div>
+      <div class="sub">${sub}</div>
+    </div>`;
+
+  const sectionLabel = txt =>
+    `<div style="grid-column:1/-1;font-size:11px;font-weight:700;color:var(--text);
+      text-transform:uppercase;letter-spacing:.05em;padding:6px 0 4px;
+      border-top:2px solid var(--border);margin-top:6px">${txt}</div>`;
+
+  document.getElementById('overview-metrics').innerHTML =
+    sectionLabel('Calling Summary') +
+    card('Total IS',               byIS.length,           'active: '+active.length) +
+    card('Avg Total Calls',        bAvg.totalCalls,       'per IS') +
+    card('Avg Answered',           bAvg.answered,         'per IS') +
+    card('Avg >5 Min',             bAvg.callsAbove5,      'quality calls') +
+    card('Avg Gap (mins)',         bAvg.avgTime,          'between calls') +
+    card('Good Leads',             totalGoodLeads,        'calling total', true) +
+    card('Home Visits',            totalHomeVisits,       'calling total', totalHomeVisits>0) +
+    sectionLabel('CRM Summary' + (nocrm ? ' <span style="font-size:10px;color:var(--amber-text);font-weight:400;text-transform:none">(upload CSV to activate)</span>' : '')) +
+    card('Total Activities',       cv(crm.uniqueCalls),   nocrm?'—':'COUNTA of Owner') +
+    card('GL Calls',               cv(crm.glCalls),       nocrm?'—':'good lead calls',   !nocrm) +
+    card('Payment Calls',          cv(crm.paymentCalls),  nocrm?'—':'payment follow-ups') +
+    card('HV Calls',               cv(crm.hvCalls),       nocrm?'—':'home visit calls') +
+    card('AI Calls',               cv(crm.aiCalls),       nocrm?'—':'AI activated') +
+    card('CTA Calls',              cv(crm.ctaCalls),      nocrm?'—':'CTA calls') +
+    card('HV Churning',            cv(crm.hvChurning),    nocrm?'—':'churning') +
+    card('Even Pay',               cv(crm.evenPay),       nocrm?'—':'even pay calls');
+
+  buildTrendChart('trendChart',filteredData,'trend-title');
+
+  const tiers=[0,0,0,0];
+  byIS.forEach(d=>{
+    const t=getTier(d.score);
+    if(t==='top')tiers[0]++;
+    else if(t==='mid')tiers[1]++;
+    else if(d.totalCalls>0)tiers[2]++;
+    else tiers[3]++;
+  });
+  destroyChart('scoreChart');
+  charts['scoreChart']=new Chart(document.getElementById('scoreChart'),{
+    type:'bar',
+    data:{labels:['Top (1–15)','Mid (16–35)','Needs attention','Inactive'],
+      datasets:[{data:tiers,backgroundColor:['#1A8C5E','#C07800','#C43030','#92AABF'],borderRadius:6,label:'ISes'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}
+  });
+
+  const top20=[...byIS].sort((a,b)=>b.points-a.points).slice(0,20);
+  destroyChart('pointsChart');
+  charts['pointsChart']=new Chart(document.getElementById('pointsChart'),{
+    type:'bar',
+    data:{labels:top20.map(d=>d.name.split(' ')[0]),
+      datasets:[{label:'Points',data:top20.map(d=>d.points),backgroundColor:'#2952CC',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false,maxRotation:45,font:{size:10}}},y:{beginAtZero:true}}}
+  });
+
+  // Zone summary in header
+  const zones = getZones();
+  const zoneStats = zones.map(z => {
+    const zRows = byIS.filter(r => r.zone === z);
+    return `${z}: ${zRows.length} IS`;
+  }).join(' · ');
+  document.getElementById('zone-summary-header').textContent = zoneStats;
+
+  // Build the 4 metric mini-charts
+  buildMetricChart('glChart',      'gl-chart-title',       filteredData, 'goodLeads',  'Good Leads',      '#1A8C5E');
+  buildMetricChart('hvChart',      'hv-chart-title',       filteredData, 'homeVisit',  'Home Visits',     '#C07800');
+  buildMetricChart('activeChart',  'active-chart-title',   filteredData, '_activeIS',  'Active IS',       '#2952CC');
+  buildMetricCRMChart('evenPayChart','evenpay-chart-title', filteredCRM,  'evenPay',    'Even Pay',        '#1A6B8C');
+}
+
+/* ── TREND CHART ── */
+function buildTrendChart(chartId, rows, titleId) {
+  const groupBy=document.getElementById('groupBy').value;
+  const periods=aggregateByPeriod(rows);
+  if(titleId){
+    const g=groupBy==='day'?'Daily':groupBy==='week'?'Weekly':'Monthly';
+    document.getElementById(titleId).textContent=g+' call volume trend';
+  }
+  destroyChart(chartId);
+  charts[chartId]=new Chart(document.getElementById(chartId),{
+    type:'line',
+    data:{labels:periods.map(p=>p.period),datasets:[
+      {label:'Total calls',data:periods.map(p=>p.totalCalls),borderColor:'#2952CC',backgroundColor:'rgba(41,82,204,0.07)',borderWidth:2,pointRadius:periods.length>20?2:4,tension:0.3,fill:true},
+      {label:'Answered',data:periods.map(p=>p.answered),borderColor:'#1A8C5E',backgroundColor:'transparent',borderWidth:1.5,pointRadius:periods.length>20?1:3,tension:0.3,borderDash:[4,3]},
+      {label:'Good leads',data:periods.map(p=>p.goodLeads),borderColor:'#C07800',backgroundColor:'transparent',borderWidth:1.5,pointRadius:periods.length>20?1:3,tension:0.3,borderDash:[2,4]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},boxWidth:12}},tooltip:{mode:'index',intersect:false}},scales:{x:{ticks:{autoSkip:true,maxTicksLimit:12,font:{size:10}}},y:{beginAtZero:true,ticks:{font:{size:10}}}},interaction:{mode:'nearest',axis:'x',intersect:false}}
+  });
+}
+
+/* ── METRIC MINI-CHARTS (Good Leads / Home Visits / Active IS / Even Pay) ── */
+function buildMetricChart(chartId, titleId, rows, field, label, color) {
+  const groupBy = document.getElementById('groupBy').value;
+  const g = groupBy==='day'?'Daily':groupBy==='week'?'Weekly':'Monthly';
+  if(titleId) document.getElementById(titleId).textContent = `${label} — ${g.toLowerCase()}`;
+
+  // Group by period
+  const map = {};
+  rows.forEach(r => {
+    const key = getGroupKey(r.date, groupBy);
+    if (!map[key]) map[key] = {period:key, val:0, activeCount:0};
+    if (field === '_activeIS') {
+      // Count unique IS names with totalCalls > 0 per period
+      map[key]._names = map[key]._names || new Set();
+      if ((r.totalCalls||0) > 0) map[key]._names.add(r.name);
+    } else {
+      map[key].val += r[field]||0;
+    }
+  });
+  const periods = Object.values(map).sort((a,b)=>a.period.localeCompare(b.period));
+  if (field === '_activeIS') periods.forEach(p => { p.val = p._names ? p._names.size : 0; });
+
+  destroyChart(chartId);
+  const canvas = document.getElementById(chartId);
+  if (!canvas) return;
+  charts[chartId] = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: periods.map(p=>p.period),
+      datasets: [{
+        label, data: periods.map(p=>p.val),
+        backgroundColor: color + '22',
+        borderColor: color,
+        borderWidth: 1.5,
+        borderRadius: 3,
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{
+        x:{ticks:{autoSkip:true,maxTicksLimit:14,font:{size:10}},grid:{display:false}},
+        y:{beginAtZero:true,ticks:{font:{size:10}}}
+      }
+    }
+  });
+}
+
+function buildMetricCRMChart(chartId, titleId, crmRows, field, label, color) {
+  const groupBy = document.getElementById('groupBy').value;
+  const g = groupBy==='day'?'Daily':groupBy==='week'?'Weekly':'Monthly';
+  if(titleId) document.getElementById(titleId).textContent = `${label} — ${g.toLowerCase()}`;
+
+  if (!crmRows || !crmRows.length) {
+    destroyChart(chartId);
+    const canvas = document.getElementById(chartId);
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = '#999'; ctx.font = '12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('Upload CRM CSV to see ' + label, canvas.width/2, 80);
+    }
+    return;
+  }
+
+  const map = {};
+  crmRows.forEach(r => {
+    const key = getGroupKey(r.date||'', groupBy);
+    if (!map[key]) map[key] = {period:key, val:0};
+    map[key].val += r[field]||0;
+  });
+  const periods = Object.values(map).sort((a,b)=>a.period.localeCompare(b.period));
+
+  destroyChart(chartId);
+  const canvas = document.getElementById(chartId);
+  if (!canvas) return;
+  charts[chartId] = new Chart(canvas, {
+    type:'bar',
+    data:{
+      labels:periods.map(p=>p.period),
+      datasets:[{
+        label, data:periods.map(p=>p.val),
+        backgroundColor: color + '22',
+        borderColor: color,
+        borderWidth:1.5, borderRadius:3
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{
+        x:{ticks:{autoSkip:true,maxTicksLimit:14,font:{size:10}},grid:{display:false}},
+        y:{beginAtZero:true,ticks:{font:{size:10}}}
+      }
+    }
+  });
+}
+
+/* ── LEADERBOARD — per-column sortable ── */
+let lbSortCol = 'score';
+let lbSortAsc = false;
+
+function toggleSortDir() {
+  lbSortAsc = !lbSortAsc;
+  document.getElementById('sortDirBtn').textContent = lbSortAsc ? '↑ Ascending' : '↓ Descending';
+  renderLeaderboard();
+}
+
+function lbSort(col) {
+  if (lbSortCol === col) {
+    lbSortAsc = !lbSortAsc;
+  } else {
+    lbSortCol = col;
+    // Score: default ascending (rank 1 = best); others: descending (highest first)
+    lbSortAsc = (col === 'score');
+  }
+  // Sync the dropdown to match
+  const sel = document.getElementById('sortCol');
+  if (sel) sel.value = col;
+  document.getElementById('sortDirBtn').textContent = lbSortAsc ? '↑ Ascending' : '↓ Descending';
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  // Sync state from the dropdown (for backwards compat with the select control)
+  const selCol = document.getElementById('sortCol').value;
+  if (selCol !== lbSortCol) lbSortCol = selCol;
+
+  const byIS = aggregateByIS(filteredData);
+  const tier = document.getElementById('tierFilter').value;
+  let d = [...byIS].filter(r => tier==='all' || getTier(r.score)===tier);
+
+  d.sort((a,b) => {
+    const aVal = a[lbSortCol]??0, bVal = b[lbSortCol]??0;
+    if (lbSortCol==='score') return lbSortAsc ? bVal-aVal : aVal-bVal;
+    return lbSortAsc ? aVal-bVal : bVal-aVal;
+  });
+
+  // Compute GL% and HV% per IS based on unique calls
+  byIS.forEach(r => {
+    r.glPct = r.unique ? Math.round(r.goodLeads / r.unique * 100) : 0;
+    r.hvPct = r.unique ? Math.round(r.homeVisit / r.unique * 100) : 0;
+  });
+  const maxTC = Math.max(...byIS.map(r=>r.totalCalls),1);
+  const maxGL = Math.max(...byIS.map(r=>r.goodLeads),1);
+
+  const COLS = [
+    {key:'name',        label:'IS Name',      sortable:true,  isText:true},
+    {key:'lsqName',     label:'LSQ Name',     sortable:true,  isText:true},
+    {key:'zone',        label:'Zone',         sortable:true,  isText:true},
+    {key:'tier',        label:'Tier',         sortable:false},
+    {key:'score',       label:'Rank',         sortable:true},
+    {key:'totalCalls',  label:'Total Calls',  sortable:true},
+    {key:'answered',    label:'Answered',     sortable:true},
+    {key:'callsAbove5', label:'>5 Min',       sortable:true},
+    {key:'goodLeads',   label:'Good Leads',   sortable:true},
+    {key:'homeVisit',   label:'Home Visits',  sortable:true},
+    {key:'points',      label:'Points',       sortable:true},
+    {key:'avgTime',     label:'Avg Gap',      sortable:true},
+    {key:'unique',      label:'Unique',       sortable:true},
+    {key:'glPct',       label:'GL%',          sortable:true},
+    {key:'hvPct',       label:'HV%',          sortable:true},
+  ];
+
+  const thStyle = key => {
+    const active = key === lbSortCol;
+    return `style="cursor:pointer;user-select:none;${active ? 'color:var(--blue);background:#eef3ff' : ''}"`;
+  };
+  const arrow = key => key === lbSortCol ? (lbSortAsc ? ' ↑' : ' ↓') : '';
+
+  document.getElementById('lb-head').innerHTML =
+    `<tr><th style="width:32px">#</th>` +
+    COLS.map(c => c.sortable
+      ? `<th ${thStyle(c.key)} onclick="lbSort('${c.key}')">${c.label}${arrow(c.key)}</th>`
+      : `<th>${c.label}</th>`
+    ).join('') +
+    `</tr>`;
+
+  document.getElementById('lb-body').innerHTML = d.map((r,i) => `<tr>
+    <td style="color:#888;font-size:11px">${i+1}</td>
+    <td style="font-weight:600">${r.name}</td>
+    <td style="color:var(--text3)">${r.lsqName||r.name}</td>
+    <td>${zoneBadge(r.zone)}</td>
+    <td>${tierBadge(r.score)}</td>
+    <td style="color:var(--text3)">#${r.score}</td>
+    <td>${r.totalCalls}${miniBar(r.totalCalls,maxTC,'#2952CC')}</td>
+    <td>${r.answered}</td>
+    <td>${r.callsAbove5}</td>
+    <td>${r.goodLeads}${miniBar(r.goodLeads,maxGL,'#1A8C5E')}</td>
+    <td>${r.homeVisit}</td>
+    <td style="color:var(--blue);font-weight:600">${r.points}</td>
+    <td>${r.avgTime}m</td>
+    <td>${r.unique||0}</td>
+    <td><span style="background:${r.glPct>=20?'#1A8C5E':r.glPct>=10?'#E6950A':'#C43030'};color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${r.glPct}%</span></td>
+    <td><span style="background:${r.hvPct>=20?'#1A8C5E':r.hvPct>=10?'#E6950A':'#C43030'};color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${r.hvPct}%</span></td>
+  </tr>`).join('');
+}
+
+/* ── IS DRILL-DOWN ── */
+function renderDrill() {
+  const name=document.getElementById('isSelect').value;
+  const byIS=aggregateByIS(filteredData);
+  const d=byIS.find(r=>r.name===name);
+  if(!d){document.getElementById('drill-content').innerHTML='<div class="empty">No data in current date range.</div>';return;}
+  const bm={totalCalls:avg(byIS,'totalCalls'),answered:avg(byIS,'answered'),callsAbove5:avg(byIS,'callsAbove5'),goodLeads:avg(byIS,'goodLeads'),points:avg(byIS,'points'),avgTime:avg(byIS,'avgTime'),durMins:avg(byIS,'durMins'),homeVisit:avg(byIS,'homeVisit')};
+  // Compute per-IS GL% and HV% using unique calls
+  const dGLPct = d.unique ? Math.round(d.goodLeads / d.unique * 100) : 0;
+  const dHVPct = d.unique ? Math.round(d.homeVisit / d.unique * 100) : 0;
+  const bmGLPct = (() => {
+    const active = byIS.filter(r => (r.unique||0) > 0);
+    return active.length ? Math.round(active.reduce((s,r)=>s+Math.round(r.goodLeads/r.unique*100),0)/active.length) : 0;
+  })();
+  const bmHVPct = (() => {
+    const active = byIS.filter(r => (r.unique||0) > 0);
+    return active.length ? Math.round(active.reduce((s,r)=>s+Math.round(r.homeVisit/r.unique*100),0)/active.length) : 0;
+  })();
+  const initials=d.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  const metrics=[
+    {lbl:'Total calls',   k:'totalCalls',  higher:true,  val:d.totalCalls,  bm:bm.totalCalls},
+    {lbl:'Answered',      k:'answered',    higher:true,  val:d.answered,    bm:bm.answered},
+    {lbl:'Calls >5 min',  k:'callsAbove5', higher:true,  val:d.callsAbove5, bm:bm.callsAbove5},
+    {lbl:'Good leads',    k:'goodLeads',   higher:true,  val:d.goodLeads,   bm:bm.goodLeads},
+    {lbl:'Home visits',   k:'homeVisit',   higher:true,  val:d.homeVisit,   bm:bm.homeVisit},
+    {lbl:'GL%',           k:'_glPct',      higher:true,  val:dGLPct+'%',    bm:bmGLPct+'%',  diff:dGLPct-bmGLPct},
+    {lbl:'HV%',           k:'_hvPct',      higher:true,  val:dHVPct+'%',    bm:bmHVPct+'%',  diff:dHVPct-bmHVPct},
+    {lbl:'Points',        k:'points',      higher:true,  val:d.points,      bm:bm.points},
+    {lbl:'Avg gap (min)', k:'avgTime',     higher:false, val:d.avgTime,     bm:bm.avgTime},
+    {lbl:'Duration (min)',k:'durMins',     higher:true,  val:d.durMins,     bm:bm.durMins},
+  ];
+  const tips=[];
+  if(d.totalCalls<bm.totalCalls) tips.push(`<strong>Volume:</strong> ${d.totalCalls} calls vs avg ${bm.totalCalls}. Target at least ${Math.round(bm.totalCalls)} calls/day.`);
+  if(d.answered<bm.answered) tips.push(`<strong>Connect rate:</strong> ${d.answered} answered vs avg ${bm.answered}. Try 10am–12pm and 5pm–7pm windows.`);
+  if(d.callsAbove5<bm.callsAbove5) tips.push(`<strong>Call quality:</strong> ${d.callsAbove5} calls over 5 min vs avg ${bm.callsAbove5}. A structured pitch holds attention longer.`);
+  if(d.goodLeads<bm.goodLeads) tips.push(`<strong>Lead conversion:</strong> ${d.goodLeads} good leads vs avg ${bm.goodLeads}. Qualify before marking; don't miss tagging qualified ones.`);
+  if(d.avgTime>bm.avgTime+2) tips.push(`<strong>Idle time:</strong> ${d.avgTime} min gap vs avg ${bm.avgTime} min. Shorter gaps = more calls with no extra hours.`);
+  if(d.unique<d.totalCalls*0.5) tips.push(`<strong>Diversify:</strong> Only ${d.unique} unique contacts out of ${d.totalCalls} calls. Expand the list before redialling.`);
+  if(!tips.length) tips.push('<strong>Strong performance!</strong> At or above benchmark on all metrics. Keep it up and push for home visit bookings.');
+  const isRows=filteredData.filter(r=>r.name===name);
+  document.getElementById('drill-content').innerHTML=`
+    <div class="drill-header">
+      <div class="avatar">${initials}</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">${d.name}</div>
+        <div style="font-size:12px;color:var(--text3)">LSQ: <strong>${d.lsqName||d.name}</strong> &nbsp;·&nbsp; Rank #${d.score} &nbsp;·&nbsp; ${tierBadge(d.score)} &nbsp;·&nbsp; ${zoneBadge(d.zone)}</div>
+        ${d.podLead?`<div style="font-size:11px;color:var(--text3);margin-top:2px">POD Lead: ${d.podLead}</div>`:''}
+      </div>
+    </div>
+    <div class="metrics" style="margin-bottom:14px">
+      ${metrics.map(m=>{
+        const raw  = m.k.startsWith('_') ? (m.k==='_glPct'?dGLPct:dHVPct) : d[m.k];
+        const braw = m.k.startsWith('_') ? (m.k==='_glPct'?bmGLPct:bmHVPct) : bm[m.k];
+        const good = m.higher ? raw >= braw : raw <= braw;
+        return`<div class="metric"><div class="lbl">${m.lbl}</div><div class="val">${m.val}</div><div class="sub"><span class="badge ${good?'b-green':'b-red'}" style="font-size:10px">${good?'above avg':'below avg'}</span></div></div>`;
+      }).join('')}
+    </div>
+    ${isRows.length>1?`<div class="chart-card"><div class="chart-title">Day-wise trend for ${d.name}</div><div style="position:relative;height:180px"><canvas id="drillTrendChart">Trend</canvas></div></div>`:''}
+    <div class="section-label" style="margin-top:8px">Benchmarks vs team average</div>
+    <div class="tbl-wrap" style="margin-bottom:14px">
+      <table>
+        <thead><tr><th>Metric</th><th>This IS</th><th>Team avg</th><th>Difference</th></tr></thead>
+        <tbody>${metrics.map(m=>{
+          const rawDiff = m.diff !== undefined ? m.diff
+            : m.higher ? (m.k.startsWith('_')?0:d[m.k]-bm[m.k])
+            : (m.k.startsWith('_')?0:bm[m.k]-d[m.k]);
+          const sign = rawDiff>=0?'+':'';
+          return`<tr><td>${m.lbl}</td><td><strong>${m.val}</strong></td><td>${m.bm}</td><td class="${rawDiff>=0?'cmp-good':'cmp-bad'}">${sign}${Math.round(rawDiff*10)/10}${m.k.startsWith('_')&&rawDiff!==0?'%':''}</td></tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>
+    <div class="section-label">Improvement pointers</div>
+    ${tips.map(t=>`<div class="card"><p>${t}</p></div>`).join('')}`;
+  if(isRows.length>1) setTimeout(()=>buildTrendChart('drillTrendChart',isRows,null),50);
+}
+
+function buildDrillSelect() {
+  const sel = document.getElementById('isSelect');
+  const byIS = aggregateByIS(filteredData);
+  const sorted = [...byIS].sort((a,b) => a.score - b.score);
+  const prev = sel.value;
+  // Store full list on the element for search filtering
+  sel._allOptions = sorted.map(d => ({
+    name: d.name,
+    label: `${d.name} (rank #${d.score}${d.zone ? ' · ' + d.zone : ''})`
+  }));
+  _renderDrillOptions(sel._allOptions);
+  if (prev && sorted.find(d => d.name === prev)) sel.value = prev;
+  const countEl = document.getElementById('drill-match-count');
+  if (countEl) countEl.textContent = `${sorted.length} IS`;
+  renderDrill();
+}
+
+function _renderDrillOptions(opts) {
+  const sel = document.getElementById('isSelect');
+  sel.innerHTML = opts.map(o => `<option value="${o.name}">${o.label}</option>`).join('');
+}
+
+function filterDrillSelect() {
+  const q = (document.getElementById('drillSearch').value || '').toLowerCase().trim();
+  const sel = document.getElementById('isSelect');
+  const all = sel._allOptions || [];
+  const matched = q ? all.filter(o => o.name.toLowerCase().includes(q)) : all;
+  const prev = sel.value;
+  _renderDrillOptions(matched);
+  // Keep selection if still in filtered list
+  if (prev && matched.find(o => o.name === prev)) sel.value = prev;
+  else if (matched.length) sel.value = matched[0].name;
+  const countEl = document.getElementById('drill-match-count');
+  if (countEl) countEl.textContent = q ? `${matched.length} of ${all.length} IS` : `${all.length} IS`;
+  renderDrill();
+}
+
+/* ── ZONE ANALYSIS ── */
+function buildZoneAnalysis() {
+  // Use filteredData so date/zone filter applies to Runo Call Analysis
+  const byIS = aggregateByIS(filteredData.length ? filteredData : callingData);
+  const zones = [...new Set(byIS.map(r => r.zone).filter(Boolean))].sort();
+
+  if (!zones.length) {
+    document.getElementById('zone-content').innerHTML='<div class="empty">No zone data available. Make sure your CSV has a Zone column.</div>';
+    return;
+  }
+
+  // Zone-level summary cards
+  const zoneStats = zones.map(z => {
+    const zIS = byIS.filter(r => r.zone === z);
+    const totalCalls = zIS.reduce((s,r)=>s+r.totalCalls,0);
+    const totalGoodLeads = zIS.reduce((s,r)=>s+r.goodLeads,0);
+    const totalPoints = zIS.reduce((s,r)=>s+r.points,0);
+    const totalAnswered = zIS.reduce((s,r)=>s+r.answered,0);
+    const topPerformer = [...zIS].sort((a,b)=>a.score-b.score)[0];
+    return {z, zIS, totalCalls, totalGoodLeads, totalPoints, totalAnswered, topPerformer};
+  });
+
+  const maxZoneCalls = Math.max(...zoneStats.map(s=>s.totalCalls),1);
+
+  // Zone overview metric cards
+  let html = `<div class="zone-grid">`;
+  zoneStats.forEach(s => {
+    const zl = s.z.toLowerCase();
+    const cardColor = zl==='north'?'#FEF3D0':zl==='south'?'#D6EDFA':zl==='east'?'#D6F0E6':'#E8D9FA';
+    const textColor = zl==='north'?'#6B4200':zl==='south'?'#0A3C6A':zl==='east'?'#0A4A30':'#3A1A6B';
+    html += `
+    <div class="zone-card">
+      <div class="zone-name"><span style="background:${cardColor};color:${textColor};padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700">${s.z}</span> <span style="font-size:12px;color:var(--text3)">${s.zIS.length} IS</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <div><div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:3px">Total Calls</div><div style="font-size:20px;font-weight:700;color:var(--text)">${s.totalCalls.toLocaleString()}</div></div>
+        <div><div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:3px">Answered</div><div style="font-size:20px;font-weight:700;color:var(--text)">${s.totalAnswered.toLocaleString()}</div></div>
+        <div><div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:3px">Good Leads</div><div style="font-size:20px;font-weight:700;color:var(--green)">${s.totalGoodLeads}</div></div>
+        <div><div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:3px">Home Visits</div><div style="font-size:20px;font-weight:700;color:var(--amber)">${s.zIS.reduce((sum,r)=>sum+(r.homeVisit||0),0)}</div></div>
+        <div><div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:3px">Points</div><div style="font-size:20px;font-weight:700;color:var(--blue)">${s.totalPoints}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">Call volume share ${miniBar(s.totalCalls,maxZoneCalls,'#2952CC')}</div>
+      ${s.topPerformer?`<div style="font-size:11px;color:var(--text3)">Top: <strong>${s.topPerformer.name.split(' ')[0]}</strong> (rank #${s.topPerformer.score}, ${s.topPerformer.points}pts)</div>`:''}
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Zone comparison bar chart
+  html += `<div class="chart-card" style="margin-bottom:12px"><div class="chart-title">Zone comparison — call volume</div><div style="position:relative;height:220px"><canvas id="zoneBarChart"></canvas></div></div>`;
+
+  // Per-zone leaderboard
+  zones.forEach(z => {
+    const zIS = [...byIS.filter(r=>r.zone===z)].sort((a,b)=>a.score-b.score);
+    const maxTC = Math.max(...zIS.map(r=>r.totalCalls),1);
+    const maxGL = Math.max(...zIS.map(r=>r.goodLeads),1);
+    const zl = z.toLowerCase();
+    const badgeColor = zl==='north'?'zone-north':zl==='south'?'zone-south':zl==='east'?'zone-east':'zone-west';
+    html += `
+    <div style="margin-bottom:20px">
+      <div class="section-label" style="margin-bottom:10px">
+        <span class="badge ${badgeColor}" style="font-size:12px;padding:4px 14px">${z} Zone</span>
+        <span style="margin-left:8px;font-size:11px;color:var(--text3)">${zIS.length} IS</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>IS Name</th><th>LSQ Name</th><th>Tier</th><th>Rank</th><th>Total Calls</th><th>Answered</th><th>>5 Min</th><th>Good Leads</th><th>Home Visits</th><th>Points</th><th>Avg Gap</th><th>GL%</th><th>HV%</th></tr></thead>
+          <tbody>${zIS.map((r,i)=>{ const glP=r.unique?Math.round(r.goodLeads/r.unique*100):0; const hvP=r.unique?Math.round(r.homeVisit/r.unique*100):0; const rateBadge=pct=>`<span style="background:${pct>=20?'#1A8C5E':pct>=10?'#E6950A':'#C43030'};color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${pct}%</span>`; return `<tr>
+            <td style="color:var(--text3);font-size:11px">${i+1}</td>
+            <td style="font-weight:600">${r.name}</td>
+            <td style="font-size:11px;color:var(--text3)">${r.lsqName||r.name}</td>
+            <td>${tierBadge(r.score)}</td>
+            <td style="color:var(--text3)">#${r.score}</td>
+            <td>${r.totalCalls}${miniBar(r.totalCalls,maxTC,'#2952CC')}</td>
+            <td>${r.answered}</td>
+            <td>${r.callsAbove5}</td>
+            <td>${r.goodLeads}${miniBar(r.goodLeads,maxGL,'#1A8C5E')}</td>
+            <td>${r.homeVisit}</td>
+            <td><strong style="color:var(--blue)">${r.points}</strong></td>
+            <td>${r.avgTime}m</td>
+            <td>${rateBadge(glP)}</td>
+            <td>${rateBadge(hvP)}</td>
+          </tr>`; }).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('zone-content').innerHTML = html;
+
+  // Draw zone bar chart with data labels + Good Leads + Home Visits
+  setTimeout(() => {
+    destroyChart('zoneBarChart');
+    const canvas = document.getElementById('zoneBarChart');
+    if (!canvas) return;
+    const zColors = {north:'#C07800',south:'#2952CC',east:'#1A8C5E',west:'#7A3DA8'};
+    // Compute home visits per zone
+    const zoneHomeVisits = zoneStats.map(s => s.zIS.reduce((sum,r)=>sum+(r.homeVisit||0),0));
+    charts['zoneBarChart'] = new Chart(canvas, {
+      type:'bar',
+      data:{
+        labels:zoneStats.map(s=>s.z),
+        datasets:[
+          {label:'Total Calls',    data:zoneStats.map(s=>s.totalCalls),   backgroundColor:zoneStats.map(s=>zColors[(s.z||'').toLowerCase()]||'#2952CC'),borderRadius:4},
+          {label:'Answered',       data:zoneStats.map(s=>s.totalAnswered),backgroundColor:zoneStats.map(s=>(zColors[(s.z||'').toLowerCase()]||'#2952CC')+'44'),borderRadius:4},
+          {label:'Good Leads',     data:zoneStats.map(s=>s.totalGoodLeads),backgroundColor:'#1A8C5E',borderRadius:4},
+          {label:'Home Visits',    data:zoneHomeVisits,                    backgroundColor:'#C07800',borderRadius:4}
+        ]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        plugins:{
+          legend:{display:true,position:'bottom',labels:{font:{size:11},boxWidth:12}},
+          datalabels: false,
+          tooltip:{mode:'index',intersect:false}
+        },
+        scales:{y:{beginAtZero:true}},
+        // Show value on top of each bar
+        animation:{onComplete: function() {
+          const chart = this;
+          const ctx = chart.ctx;
+          ctx.save();
+          ctx.font = 'bold 11px Inter,sans-serif';
+          ctx.fillStyle = '#0F1F4B';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          chart.data.datasets.forEach((dataset, i) => {
+            const meta = chart.getDatasetMeta(i);
+            meta.data.forEach((bar, j) => {
+              const val = dataset.data[j];
+              if(val > 0) ctx.fillText(val, bar.x, bar.y - 2);
+            });
+          });
+          ctx.restore();
+        }}
+      }
+    });
+  },50);
+}
+
+/* ── INSIGHTS ── */
+function buildInsights() {
+  const byIS=aggregateByIS(filteredData);
+  const active=byIS.filter(d=>d.totalCalls>0);
+  const sorted=[...byIS].sort((a,b)=>a.score-b.score);
+  const top5=sorted.slice(0,5);
+  const bot5=sorted.filter(d=>d.totalCalls>0).slice(-5);
+  const highVol=[...active].sort((a,b)=>b.totalCalls-a.totalCalls).slice(0,5);
+  const highLead=[...active].sort((a,b)=>b.goodLeads-a.goodLeads).slice(0,5);
+  const highIdle=[...active].sort((a,b)=>b.avgTime-a.avgTime).slice(0,5);
+  const maxV=Math.max(...highVol.map(d=>d.totalCalls),1);
+  const maxL=Math.max(...highLead.map(d=>d.goodLeads),1);
+  const maxI=Math.max(...highIdle.map(d=>d.avgTime),1);
+  buildTrendChart('insightsTrendChart',filteredData,'insights-trend-title');
+  document.getElementById('insights-content').innerHTML=`
+    <div class="two-col">
+      <div>
+        <div class="section-label">Top 5 performers</div>
+        <div class="card">${top5.map(d=>`<div class="i-row"><span class="badge b-green">#${d.score}</span><span class="i-name">${d.name}</span>${zoneBadge(d.zone)}<span class="i-val">${d.points}pts</span><span style="font-size:10px;color:var(--text3)">${d.goodLeads}GL</span></div>`).join('')}</div>
+      </div>
+      <div>
+        <div class="section-label">Needs attention</div>
+        <div class="card">${bot5.map(d=>`<div class="i-row"><span class="badge b-red">#${d.score}</span><span class="i-name">${d.name}</span>${zoneBadge(d.zone)}<span class="i-val">${d.points}pts</span><span style="font-size:10px;color:var(--text3)">${d.totalCalls}c</span></div>`).join('')}</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="section-label">Highest call volume</div>
+        <div class="card">${highVol.map(d=>`<div class="i-row"><span class="i-name">${d.name}</span>${zoneBadge(d.zone)}<span class="i-val">${d.totalCalls}</span></div><div style="margin-bottom:7px">${miniBar(d.totalCalls,maxV,'#2952CC')}</div>`).join('')}</div>
+      </div>
+      <div>
+        <div class="section-label">Most good leads</div>
+        <div class="card">${highLead.map(d=>`<div class="i-row"><span class="i-name">${d.name}</span>${zoneBadge(d.zone)}<span class="i-val">${d.goodLeads}</span></div><div style="margin-bottom:7px">${miniBar(d.goodLeads,maxL,'#1A8C5E')}</div>`).join('')}</div>
+      </div>
+    </div>
+    <div class="section-label">Highest idle time (needs improvement)</div>
+    <div class="card">${highIdle.map(d=>`<div class="i-row"><span class="i-name">${d.name}</span>${zoneBadge(d.zone)}<span class="i-val">${d.avgTime} min</span></div><div style="margin-bottom:7px">${miniBar(d.avgTime,maxI,'#C43030')}</div>`).join('')}</div>
+    <div class="section-label">Key observations</div>
+    <div class="card"><h4>Call volume is polarised</h4><p>Top volumers make ~3× more calls than the lower half. A daily target of ~${avg(byIS,'totalCalls')} calls gives everyone a concrete goal.</p></div>
+    <div class="card"><h4>Idle time is the biggest hidden loss</h4><p>Some ISes average over 10 min between calls. Cutting this to ≤7 min can significantly boost daily volume without extra hours.</p></div>
+    <div class="card"><h4>Points don't always follow volume</h4><p>Quality (calls >5 min + accurate lead tagging) separates high scorers from high diallers. Focus on conversion quality.</p></div>`;
+}
+
+/* ── CRM GAP ANALYSIS ──
+   Matching logic: CRM CSV has "Owner" = LSQ Name
+   Calling CSV has both lsqName and name (ISM name)
+   We match CRM Owner → lsqName in calling data, then show gap on unique calls
+   ── */
+/* CRM GAP sort state */
+let crmSortCol = 'gap';
+let crmSortAsc = false;
+let crmZoneFilter = 'all';
+
+function setCRMSort(col) {
+  if(crmSortCol === col) crmSortAsc = !crmSortAsc;
+  else { crmSortCol = col; crmSortAsc = (col === 'name' || col === 'ismName' || col === 'zone'); }
+  buildCRMGap();
+}
+
+function buildCRMGap() {
+  if(!crmData.length){
+    document.getElementById('crm-content').innerHTML='<div class="empty">No CRM CSV loaded yet.<br><br>Upload your CRM pivot CSV (with Owner / LSQ Name column) above.</div>';
+    return;
+  }
+  // Use filteredCRM (date+zone filtered) so the global filter applies here too
+  const byIS = aggregateByIS(filteredData.length ? filteredData : callingData);
+
+  const callingByLSQ = {};
+  byIS.forEach(c => {
+    if (c.lsqName) callingByLSQ[c.lsqName.toLowerCase().trim()] = c;
+    callingByLSQ[c.name.toLowerCase().trim()] = c;
+  });
+
+  const totalCallUnique = byIS.reduce((s,d)=>s+d.unique,0);
+  const crmSrc = (filteredCRM.length ? filteredCRM : crmData);
+  const totalCRMContacts = crmSrc.reduce((s,d)=>s+d.crmContacts,0);
+  const totalGap = totalCallUnique - totalCRMContacts;
+  const gapPct = totalCallUnique ? Math.round(totalGap/totalCallUnique*100) : 0;
+
+  let merged = (crmSrc.length ? crmSrc : crmData).map(crm => {
+    const key = (crm.name||'').toLowerCase().trim();
+    const calling = callingByLSQ[key] || null;
+    const uniqueCalls = calling ? calling.unique : 0;
+    const ismName = calling ? calling.name : '\u2014';
+    const zone    = calling ? (calling.zone||'') : '';
+    const gap = uniqueCalls - crm.crmContacts;
+    return {...crm, uniqueCalls, ismName, zone, gap, gapPct: uniqueCalls ? Math.round(gap/uniqueCalls*100) : 0};
+  });
+
+  const callingOnly = byIS.filter(c => {
+    const key = (c.lsqName||c.name||'').toLowerCase().trim();
+    const src2 = crmSrc.length ? crmSrc : crmData;
+    return !src2.find(x => x.name.toLowerCase().trim() === key);
+  });
+
+  const crmNoCall = merged.filter(r => r.ismName === '\u2014');
+
+  const crmZones = ['all', ...new Set(merged.map(r=>r.zone).filter(Boolean))].sort((a,b)=>a==='all'?-1:b==='all'?1:a.localeCompare(b));
+  const zoneOptHTML = crmZones.map(z=>`<option value="${z}" ${crmZoneFilter===z?'selected':''}}>${z==='all'?'All Zones':z}</option>`).join('');
+
+  const filteredMerged = crmZoneFilter === 'all' ? merged : merged.filter(r => r.zone === crmZoneFilter);
+  const sortedCallingOnly = crmZoneFilter === 'all' ? callingOnly : callingOnly.filter(r=>r.zone===crmZoneFilter);
+  const sortedCrmNoCall   = crmZoneFilter === 'all' ? crmNoCall   : crmNoCall.filter(r=>r.zone===crmZoneFilter);
+
+  const sortedMerged = [...filteredMerged].sort((a,b)=>{
+    let av = a[crmSortCol], bv = b[crmSortCol];
+    if(typeof av==='string') av=av.toLowerCase();
+    if(typeof bv==='string') bv=bv.toLowerCase();
+    return crmSortAsc ? (av<bv?-1:av>bv?1:0) : (av>bv?-1:av<bv?1:0);
+  });
+
+  const arrow = col => crmSortCol===col ? (crmSortAsc?' \u2191':' \u2193') : '';
+  const thS   = col => `style="${crmSortCol===col?'color:var(--blue);':''}cursor:pointer;user-select:none"`;
+
+  // Matched IS = those that appear in BOTH calling and CRM (ismName is not em-dash)
+  const matchedRows    = merged.filter(r => r.ismName !== '—');
+  const matchedUnique  = matchedRows.reduce((s,r)=>s+r.uniqueCalls,0);
+  const matchedCRM     = matchedRows.reduce((s,r)=>s+r.crmContacts,0);
+  const matchedGap     = matchedUnique - matchedCRM;
+  const matchedGapPct  = matchedUnique ? Math.round(matchedGap/matchedUnique*100) : 0;
+  const matchedGapColor = matchedGap > 0 ? 'danger' : matchedGap < 0 ? 'good' : '';
+
+  const alertClass = totalGap>0 ? 'gap-alert' : 'gap-ok';
+  const alertMsg   = totalGap>0
+    ? `${totalGap.toLocaleString()} unique calls (${gapPct}%) are NOT logged in CRM across the team.`
+    : `Great CRM hygiene! CRM contacts (${totalCRMContacts.toLocaleString()}) match or exceed unique calls (${totalCallUnique.toLocaleString()}).`;
+
+  document.getElementById('crm-content').innerHTML=`
+    <div class="${alertClass}">${alertMsg}</div>
+
+    <div class="section-label" style="margin-top:4px;margin-bottom:8px">Overall — All IS (calling + CRM combined)</div>
+    <div class="metrics" style="margin-bottom:6px">
+      <div class="metric ${totalGap>0?'danger':'good'}"><div class="lbl">Total Gap</div><div class="val">${totalGap.toLocaleString()}</div><div class="sub">${gapPct}% of unique calls</div></div>
+      <div class="metric highlight"><div class="lbl">Calling Unique</div><div class="val">${totalCallUnique.toLocaleString()}</div><div class="sub">from calling app</div></div>
+      <div class="metric highlight"><div class="lbl">CRM Contacts</div><div class="val">${totalCRMContacts.toLocaleString()}</div><div class="sub">COUNTA of Owner</div></div>
+      <div class="metric ${callingOnly.length?'warn':''}""><div class="lbl">Unmatched IS</div><div class="val">${callingOnly.length}</div><div class="sub">calling only</div></div>
+      <div class="metric ${crmNoCall.length?'warn':''}""><div class="lbl">CRM Only IS</div><div class="val">${crmNoCall.length}</div><div class="sub">no calls logged</div></div>
+    </div>
+
+    <div class="section-label" style="margin-bottom:8px">Matched IS only — IS present in both calling data and CRM (${matchedRows.length} IS)</div>
+    <div class="metrics" style="margin-bottom:16px;border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:12px;background:var(--bg2)">
+      <div class="metric ${matchedGapColor}" style="background:var(--bg)"><div class="lbl">Matched Gap</div><div class="val">${matchedGap.toLocaleString()}</div><div class="sub">${matchedGapPct}% of matched calls</div></div>
+      <div class="metric" style="background:var(--bg)"><div class="lbl">Matched Unique Calls</div><div class="val">${matchedUnique.toLocaleString()}</div><div class="sub">calling app (matched IS)</div></div>
+      <div class="metric" style="background:var(--bg)"><div class="lbl">Matched CRM Updates</div><div class="val">${matchedCRM.toLocaleString()}</div><div class="sub">CRM contacts (matched IS)</div></div>
+      <div class="metric" style="background:var(--bg)"><div class="lbl">Matched IS Count</div><div class="val">${matchedRows.length}</div><div class="sub">of ${merged.length} total IS</div></div>
+      <div class="metric ${matchedGap>0?'warn':'good'}" style="background:var(--bg)"><div class="lbl">Match Rate</div><div class="val">${merged.length?Math.round(matchedRows.length/merged.length*100):0}%</div><div class="sub">IS found in both sources</div></div>
+    </div>
+    <div class="filter-row" style="margin-bottom:12px">
+      <label style="font-size:12px;color:var(--text3);font-weight:500">Zone:</label>
+      <select onchange="crmZoneFilter=this.value;buildCRMGap()" style="font-size:12px;padding:6px 10px">${zoneOptHTML}</select>
+      <span style="font-size:11px;color:var(--text3);margin-left:auto">${sortedMerged.length} of ${merged.length} IS shown &nbsp;·&nbsp; Click column headers to sort</span>
+    </div>
+    <div class="section-label">Per-IS CRM Gap — LSQ Name = CRM Owner</div>
+    <div class="tbl-wrap" style="margin-bottom:20px">
+      <table>
+        <thead><tr>
+          <th onclick="setCRMSort('name')"         ${thS('name')}>LSQ / CRM Name${arrow('name')}</th>
+          <th onclick="setCRMSort('ismName')"       ${thS('ismName')}>ISM / Calling Name${arrow('ismName')}</th>
+          <th onclick="setCRMSort('zone')"          ${thS('zone')}>Zone${arrow('zone')}</th>
+          <th onclick="setCRMSort('uniqueCalls')"   ${thS('uniqueCalls')}>Calling Unique${arrow('uniqueCalls')}</th>
+          <th onclick="setCRMSort('crmContacts')"   ${thS('crmContacts')}>CRM Contacts${arrow('crmContacts')}</th>
+          <th onclick="setCRMSort('gap')"           ${thS('gap')}>Gap${arrow('gap')}</th>
+          <th onclick="setCRMSort('gapPct')"        ${thS('gapPct')}>Gap %${arrow('gapPct')}</th>
+          <th onclick="setCRMSort('crmGoodLeads')"  ${thS('crmGoodLeads')}>CRM Good Leads${arrow('crmGoodLeads')}</th>
+          <th onclick="setCRMSort('crmHomeVisit')"  ${thS('crmHomeVisit')}>CRM Home Visits${arrow('crmHomeVisit')}</th>
+          <th onclick="setCRMSort('crmAIActivated')" ${thS('crmAIActivated')}>AI Activated${arrow('crmAIActivated')}</th>
+        </tr></thead>
+        <tbody>${sortedMerged.map(r=>{
+          const gc=r.gap>20?'color:var(--red-text);font-weight:600':r.gap>0?'color:var(--amber-text);font-weight:600':'color:var(--green-text);font-weight:600';
+          return`<tr>
+            <td style="font-weight:600">${r.name}</td>
+            <td style="font-size:11px;color:var(--text3)">${r.ismName}</td>
+            <td>${zoneBadge(r.zone)}</td>
+            <td>${r.uniqueCalls}</td>
+            <td>${r.crmContacts}</td>
+            <td style="${gc}">${r.gap>0?'+'+r.gap:r.gap}</td>
+            <td style="${gc}">${r.gapPct}%</td>
+            <td>${r.crmGoodLeads||0}</td>
+            <td>${r.crmHomeVisit||0}</td>
+            <td>${r.crmAIActivated||0}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>
+    ${sortedCallingOnly.length?`
+    <div class="section-label">IS with calls but no CRM record (${sortedCallingOnly.length})</div>
+    <div class="tbl-wrap" style="margin-bottom:20px">
+      <table>
+        <thead><tr><th>IS Name (Calling)</th><th>LSQ Name</th><th>Zone</th><th>Unique Calls</th><th>Good Leads</th><th>Points</th></tr></thead>
+        <tbody>${sortedCallingOnly.map(r=>`<tr>
+          <td style="font-weight:600">${r.name}</td>
+          <td style="color:var(--text3)">${r.lsqName||'\u2014'}</td>
+          <td>${zoneBadge(r.zone)}</td>
+          <td style="color:var(--amber-text);font-weight:600">${r.unique}</td>
+          <td>${r.goodLeads}</td>
+          <td>${r.points}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`:''}
+    ${sortedCrmNoCall.length?`
+    <div class="section-label">IS in CRM with no calls recorded (${sortedCrmNoCall.length})</div>
+    <div class="tbl-wrap" style="margin-bottom:20px">
+      <table>
+        <thead><tr><th>LSQ / CRM Name</th><th>Zone</th><th>CRM Contacts</th><th>CRM Good Leads</th><th>CRM Home Visits</th><th>AI Activated</th></tr></thead>
+        <tbody>${sortedCrmNoCall.map(r=>`<tr>
+          <td style="font-weight:600">${r.name}</td>
+          <td>${zoneBadge(r.zone)}</td>
+          <td style="color:var(--blue);font-weight:600">${r.crmContacts}</td>
+          <td>${r.crmGoodLeads||0}</td>
+          <td>${r.crmHomeVisit||0}</td>
+          <td>${r.crmAIActivated||0}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`:''}
+    <div class="card" style="margin-top:4px">
+      <h4>How to read this tab</h4>
+      <p><strong>Gap = Unique Calls (calling app) \u2212 CRM Contacts (COUNTA of Owner).</strong><br>
+      Positive = calls made but never recorded in CRM \u2014 those prospects are invisible to follow-up.<br>
+      Zero/negative = CRM is up to date for that IS.<br><br>
+      <strong>Name matching:</strong> CRM Owner column is matched against the LSQ Name (Column A) in the calling CSV.<br><br>
+      <strong>Common gap causes:</strong> forgot to log after call \u00b7 duplicate/wrong name in CRM \u00b7 prospect marked not-interested but still dialled.</p>
+    </div>`;
+}
+
+
+/* ── UPLOAD PANEL TOGGLE ── */
+function toggleUploadPanel() {
+  const panel = document.getElementById('uploadPanel');
+  const btn   = document.getElementById('uploadToggleBtn');
+  const open  = panel.classList.toggle('open');
+  btn.classList.toggle('open', open);
+  btn.querySelector('.arrow').innerHTML = open ? '&#9650;' : '&#9660;';
+}
+
+/* ── MEETING DASHBOARD ── */
+function buildMeeting() {
+  const el = document.getElementById('meeting-content');
+  if (!el) return;
+  if (!crmData.length) {
+    el.innerHTML = '<div class="empty">Upload the CRM Summary CSV using the Upload Data button above.</div>';
+    return;
+  }
+
+  // Always use filteredCRM (already date+zone filtered by applyDateFilter)
+  const srcData = filteredCRM;
+  if (!srcData.length) {
+    el.innerHTML = '<div class="empty">No CRM data matches the current date / zone filter.</div>';
+    return;
+  }
+
+  // Aggregate by person across dates
+  const byPerson = {};
+  srcData.forEach(r => {
+    if (!byPerson[r.name]) {
+      byPerson[r.name] = {
+        name:r.name, zone:r.zone, podLead:r.podLead,
+        uniqueCalls:0, glCalls:0, paymentCalls:0, hvCalls:0,
+        aiCalls:0, ctaCalls:0, hvChurning:0, evenPay:0
+      };
+    }
+    const p = byPerson[r.name];
+    p.uniqueCalls  += r.uniqueCalls  || 0;
+    p.glCalls      += r.glCalls      || 0;
+    p.paymentCalls += r.paymentCalls || 0;
+    p.hvCalls      += r.hvCalls      || 0;
+    p.aiCalls      += r.aiCalls      || 0;
+    p.ctaCalls     += r.ctaCalls     || 0;
+    p.hvChurning   += r.hvChurning   || 0;
+    p.evenPay      += r.evenPay      || 0;
+    if (r.zone)    p.zone    = r.zone;
+    if (r.podLead) p.podLead = r.podLead;
+  });
+  const _dummy_ = null; // replace old forEach block
+  const people = Object.values(byPerson);
+
+  const allDates = [...new Set(srcData.map(r=>r.date).filter(Boolean))].sort();
+  const dateRange = allDates.length > 1
+    ? `${allDates[0]} – ${allDates[allDates.length-1]}`
+    : allDates[0] || '';
+  const zones = [...new Set(people.map(p=>p.zone).filter(Boolean))].sort();
+
+  const METRICS = [
+    { key:'uniqueCalls',  label:'Total Activities' },
+    { key:'glCalls',      label:'GL Calls'     },
+    { key:'paymentCalls', label:'Payment Calls'},
+    { key:'hvCalls',      label:'HV Calls'     },
+    { key:'aiCalls',      label:'AI Calls'     },
+    { key:'ctaCalls',     label:'CTA Calls'    },
+    { key:'hvChurning',   label:'HV Churning'  },
+    { key:'evenPay',      label:'Even Pay'     },
+  ];
+  // Single accent colour — only GL Rate badge uses green/amber/red
+  const MCOLOR = 'var(--blue)';
+
+  const T = {};
+  METRICS.forEach(m => { T[m.key] = people.reduce((s,p)=>s+p[m.key],0); });
+
+  const ZC = { north:'#C07800', south:'#2952CC', west:'#7A3DA8', east:'#1A8C5E', delhi:'#C43030' };
+  const zoneColor = z => ZC[(z||'').toLowerCase()] || '#2952CC';
+
+  // ── HEADER ──
+  let html = `
+    <div style="background:var(--blue);color:#fff;border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-size:16px;font-weight:700">Meeting Dashboard</div>
+        <div style="font-size:11px;opacity:.8;margin-top:2px">${dateRange} &nbsp;·&nbsp; ${people.length} IS &nbsp;·&nbsp; ${zones.length} zones</div>
+      </div>
+      <button onclick="window.print()" style="padding:7px 16px;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.5);border-radius:8px;color:#fff;font-size:12px;font-weight:600;cursor:pointer">Print / Export</button>
+    </div>
+
+    <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Team Total</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:24px">
+      ${METRICS.map(m=>`
+        <div class="metric">
+          <div class="lbl">${m.label}</div>
+          <div class="val">${T[m.key].toLocaleString()}</div>
+          <div class="sub">team total</div>
+        </div>`).join('')}
+    </div>`;
+
+  // ── PER ZONE ──
+  zones.forEach(z => {
+    const zPeople = people.filter(p=>p.zone===z);
+    const pods = [...new Set(zPeople.map(p=>p.podLead).filter(Boolean))].sort();
+    const ZT = {};
+    METRICS.forEach(m => { ZT[m.key] = zPeople.reduce((s,p)=>s+p[m.key],0); });
+    const zc = zoneColor(z);
+
+    html += `
+    <div style="border-radius:var(--radius-lg);overflow:hidden;margin-bottom:24px;box-shadow:0 2px 8px rgba(15,31,75,0.08)">
+      <!-- Zone header -->
+      <div style="background:${zc};padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="font-size:14px;font-weight:700;color:#fff">${z} Zone <span style="font-size:11px;opacity:.7;font-weight:400">${zPeople.length} IS</span></div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap">
+          ${METRICS.map(m=>`<div style="text-align:right"><div style="font-size:17px;font-weight:700;color:#fff">${ZT[m.key].toLocaleString()}</div><div style="font-size:10px;opacity:.75;margin-top:1px">${m.label}</div></div>`).join('')}
+        </div>
+      </div>
+      <!-- Zone body -->
+      <div style="background:var(--bg);border:1.5px solid var(--border);border-top:none;border-radius:0 0 var(--radius-lg) var(--radius-lg);padding:16px">
+
+        <!-- Zone scorecard mini row -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:16px">
+          ${METRICS.map(m=>`
+            <div style="background:var(--bg2);border-radius:4px;padding:10px;text-align:center;border:1px solid #e8eaed">
+              <div style="font-size:18px;font-weight:700;color:var(--text)">${ZT[m.key].toLocaleString()}</div>
+              <div style="font-size:10px;color:var(--text3);margin-top:2px">${m.label}</div>
+            </div>`).join('')}
+        </div>
+
+        ${pods.length ? `
+        <!-- POD Summary table -->
+        <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">POD Summary</div>
+        <div class="tbl-wrap" style="margin-bottom:16px">
+          <table>
+            <thead><tr>
+              <th>POD Lead</th><th># IS</th>
+              ${METRICS.map(m=>`<th>${m.label}</th>`).join('')}
+            </tr></thead>
+            <tbody>
+              ${pods.map(pod=>{
+                const pp = zPeople.filter(p=>p.podLead===pod);
+                const PT = {};
+                METRICS.forEach(m=>{PT[m.key]=pp.reduce((s,p)=>s+p[m.key],0);});
+                return `<tr>
+                  <td style="font-weight:700;color:${zc}">${pod}</td>
+                  <td style="color:var(--text3)">${pp.length}</td>
+                  ${METRICS.map(m=>`<td style="font-weight:500">${PT[m.key].toLocaleString()}</td>`).join('')}
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>` : ''}
+
+        ${pods.map(pod => {
+          const podPeople = zPeople.filter(p=>p.podLead===pod).sort((a,b)=>b.glCalls-a.glCalls);
+          if (!podPeople.length) return '';
+          return `
+          <div style="font-size:10px;font-weight:700;color:${zc};text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">${pod} <span style="color:var(--text3);font-weight:400">${podPeople.length} IS</span></div>
+          <div class="tbl-wrap" style="margin-bottom:16px">
+            <table>
+              <thead><tr>
+                <th>IS Name</th>
+                ${METRICS.map(m=>`<th>${m.label}</th>`).join('')}
+              </tr></thead>
+              <tbody>
+                ${podPeople.map(p=>{
+                  return `<tr>
+                    <td style="font-weight:700">${p.name}</td>
+                    ${METRICS.map(m=>`<td style="font-weight:500">${p[m.key].toLocaleString()}</td>`).join('')}
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+        }).join('')}
+
+      </div>
+    </div>`;
+  });
+
+  el.innerHTML = html;
+}
+
+/* ── RAW DATA ── */
+function renderRaw() {
+  const q=(document.getElementById('rawSearch').value||'').toLowerCase();
+  const dataset=document.getElementById('rawDataset').value;
+  if(dataset==='crm'){
+    if(!crmData.length){
+      document.getElementById('raw-head').innerHTML='';
+      document.getElementById('raw-body').innerHTML='<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:30px">No CRM data loaded</td></tr>';
+      return;
+    }
+    const filtered=crmData.filter(d=>d.name.toLowerCase().includes(q));
+    const cols=['name','uniqueCalls','glCalls','paymentCalls','hvCalls','aiCalls','ctaCalls','hvChurning','evenPay','podLead','zone','date'];
+    const heads=['LSQ / Owner Name','LSQ Updates','GL Calls','Payment Calls','HV Calls','AI Calls','CTA Calls','HV Churning','Even Pay','POD Lead','Zone','Date'];
+    const safe = (d,c) => { const v=d[c]; return (v===undefined||v===null)?'—':v; };
+    document.getElementById('raw-head').innerHTML=`<tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+    document.getElementById('raw-body').innerHTML=filtered.map(d=>`<tr>${cols.map(c=>`<td>${safe(d,c)}</td>`).join('')}</tr>`).join('');
+  } else {
+    const filtered=filteredData.filter(d=>(d.name+' '+(d.lsqName||'')).toLowerCase().includes(q));
+    const cols=['name','lsqName','date','zone','score','points','totalCalls','answered','callsAbove5','unique','goodLeads','homeVisit','avgTime','dur'];
+    const heads=['IS Name (Calling)','LSQ Name (CRM)','Date','Zone','Rank','Points','Total calls','Answered','>5 min','Unique','Good leads','Home visits','Avg gap','Duration'];
+    document.getElementById('raw-head').innerHTML=`<tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+    document.getElementById('raw-body').innerHTML=filtered.map(d=>`<tr>${cols.map(c=>`<td>${d[c]||''}</td>`).join('')}</tr>`).join('');
+  }
+}
+
+/* ── CODE VIEWER ── */
+function buildCode() { document.getElementById('code-display').textContent=document.documentElement.outerHTML; }
+function copyCode() {
+  navigator.clipboard.writeText(document.documentElement.outerHTML).then(()=>{
+    const btn=document.querySelector('#code .btn');
+    btn.textContent='Copied!';
+    setTimeout(()=>btn.textContent='Copy all code',2000);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SECTION 7: NAVIGATION & INIT
+   ══════════════════════════════════════════════════════════════ */
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelector(`.tab[onclick="showTab('${id}')"]`).classList.add('active');
+  if(id==='code') buildCode();
+}
+
+function rebuildAll() {
+  // Always re-apply filter first so BOTH filteredData and filteredCRM are current
+  applyDateFilter();
+  buildOverview();
+  buildMeeting();
+  renderLeaderboard();
+  buildDrillSelect();
+  buildInsights();
+  buildZoneAnalysis();
+  buildCRMGap();
+  renderRaw();
+}
+
+// Init
+populateZoneFilter();
+applyDateFilter(); // sets both filteredData and filteredCRM
+rebuildAll();
+// Auto-load CRM data from published Google Sheet
+loadCRMFromSheet();
+</script>
+</body>
+</html>
